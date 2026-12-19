@@ -185,11 +185,14 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
     private devices: Array<RokuDevice>;
 
     /**
-     * Devices from the full list that are absent from `visibleDevices`, in the original order
+     * Devices from the full list that are absent from `visibleDevices`, in the original order.
+     * Devices the user explicitly hid are left out too (unless the `hidden` facet is on): hiding
+     * a device keeps it out of the view entirely, not just out of the top-level list.
      */
-    private getHiddenDevices(visibleDevices: RokuDevice[]): RokuDevice[] {
+    private getFilteredOutDevices(visibleDevices: RokuDevice[]): RokuDevice[] {
         const visibleKeys = new Set(visibleDevices.map(device => device.key));
-        return this.devices.filter(device => !visibleKeys.has(device.key));
+        const userHiddenKeys = this.filters.hidden ? new Set<string>() : this.deviceManager.getHiddenDeviceKeys();
+        return this.devices.filter(device => !visibleKeys.has(device.key) && !userHiddenKeys.has(device.key));
     }
 
     private async createDeviceTreeItem(device: RokuDevice, parent: FilteredDevicesGroupTreeItem | null = null): Promise<DeviceTreeItem> {
@@ -226,9 +229,9 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
                 }
 
                 // Devices hidden by the filters stay reachable in a trailing group
-                const hiddenDevices = this.getHiddenDevices(visibleDevices);
-                if (hiddenDevices.length > 0) {
-                    items.push(new FilteredDevicesGroupTreeItem(hiddenDevices.length));
+                const filteredOutDevices = this.getFilteredOutDevices(visibleDevices);
+                if (filteredOutDevices.length > 0) {
+                    items.push(new FilteredDevicesGroupTreeItem(filteredOutDevices.length));
                 }
 
                 // Return the created root items
@@ -238,8 +241,8 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
                 return [];
             }
         } else if (element instanceof FilteredDevicesGroupTreeItem) {
-            const hiddenDevices = this.getHiddenDevices(this.applyFilters(this.devices));
-            return Promise.all(hiddenDevices.map(device => this.createDeviceTreeItem(device, element)));
+            const filteredOutDevices = this.getFilteredOutDevices(this.applyFilters(this.devices));
+            return Promise.all(filteredOutDevices.map(device => this.createDeviceTreeItem(device, element)));
         } else if (element instanceof DeviceTreeItem) {
             // Build the device's action items (also available in the right-click context menu),
             // followed by the expandable device info group
@@ -489,6 +492,8 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
             tokens.push('canRestart');
         }
         tokens.push(this.isActiveDevice(device) ? 'isActive' : 'notActive');
+        //`isHidden` rows are only rendered while the `hidden` filter facet is on, where they offer Unhide
+        tokens.push(this.deviceManager.isDeviceHidden(device.key) ? 'isHidden' : 'notHidden');
         return tokens.join('-');
     }
 
@@ -596,7 +601,7 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
     }
 
     private applyFilters(devices: RokuDevice[]): RokuDevice[] {
-        return applyDeviceFilters(devices, this.filters);
+        return applyDeviceFilters(devices, this.filters, this.deviceManager.getHiddenDeviceKeys());
     }
 
     private loadFilters(): DeviceFilters {
