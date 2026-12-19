@@ -23,7 +23,7 @@
                     "include": "#bsdoc"
                 },
                 {
-                    "include": "#if_with_paren"
+                    "include": "#if_or_while_with_paren"
                 },
                 {
                     "include": "#component_statement"
@@ -689,20 +689,10 @@
                 }
             }
         },
-        "if_with_paren": {
-            "begin": "(?i:(?<!\\.)(if)\\s*\\()",
-            "beginCaptures": {
-                "1": {
-                    "name": "keyword.control.brs"
-                }
-            },
-            "patterns": [
-                {
-                    "include": "#entire_language"
-                }
-            ],
-            "end": "\b(then)|\n",
-            "endCaptures": {
+        "if_or_while_with_paren": {
+            "comment": "`if`, `else if`, `elseif` and `while` followed by `(`. Must come before #function_call so these keywords are not colored as function calls",
+            "match": "(?i:(?<!\\.)\\b(if|else\\s*if|while)(?=\\s*\\())",
+            "captures": {
                 "1": {
                     "name": "keyword.control.brs"
                 }
