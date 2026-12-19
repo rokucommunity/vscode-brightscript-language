@@ -174,7 +174,7 @@ Properties:
 
 ### `autoRunSgDebugCommands`
 <!-- generated:start -->
-SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (i.e. `chanperf -r 10` or `clear_launch_caches`).
+SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (e.g. `chanperf -r 10` or `clear_launch_caches`).
 
 Can also be set for every launch configuration with the [`brightscript.debug.autoRunSgDebugCommands`](../extension-settings.md#brightscriptdebugautorunsgdebugcommands) setting.
 

@@ -1,17 +1,29 @@
 # bs_const
 
-If you use `bs_const` in your project manifest you can define separate launch configs in your `launch.json` allowing for easy changing without modifying the manifest yourself. This helps prevent accidentally committing a change to the `bs_consts` in your project. You can not define a constant that is not also in your manifest. See the [manifest constant](https://developer.roku.com/en-ca/docs/references/brightscript/language/conditional-compilation.md#manifest-constant) documentation for more info on their format.
+Roku apps use [manifest constants](https://developer.roku.com/docs/references/brightscript/language/conditional-compilation.md#manifest-constant) for conditional compilation: a `bs_const` line in the `manifest` defines flags that `#if` blocks in your code check at compile time.
 
-Example config:
+```ini title="manifest"
+bs_const=debug=false;logging=false
+```
 
-```json
+Use [`bsConst`](launch-configuration.md#bsconst) in a launch configuration to change those values for a debug session, without editing the manifest (and without the risk of committing the change):
+
+```jsonc title=".vscode/launch.json"
 {
-  "type": "brightscript",
-  "rootDir": "${workspaceFolder}/dist",
-  "host": "192.168.1.2",
-  "bsConst": {
-    "debug": true,
-    "logging": false
-  }
+    "type": "brightscript",
+    "request": "launch",
+    "name": "Debug with logging",
+    "rootDir": "${workspaceFolder}",
+    "bsConst": {
+        "debug": true,
+        "logging": true
+    }
 }
 ```
+
+The extension rewrites the `bs_const` line in the staged copy of your manifest. Your own `manifest` file isn't changed. This makes it easy to keep a few launch configurations side by side, such as one with logging turned on and one without.
+
+## Rules
+- Every constant in `bsConst` must already be defined in the `bs_const` line of your manifest. The launch fails if one isn't, or if the manifest has no `bs_const` line.
+- Values are `true` or `false`.
+- Component libraries in [`componentLibraries`](component-libraries.md) can have their own `bsConst`, applied to the library's manifest.

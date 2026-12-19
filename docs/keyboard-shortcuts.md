@@ -1,13 +1,31 @@
 # Keyboard Shortcuts
 
-| Keybinding (Windows) | Keybinding (Mac) | Command                                        | Description                                                         |
-| -------------------- | ---------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
-| `ctrl+L`             | `ctrl+L`         | extension.brightscript.markLogOutput           | Add a new mark line in the BrightScript output panel                |
-| `ctrl+alt+k`         | `ctrl+alt+k`     | extension.brightscript.clearLogOutput          | Clear the current log output                                        |
-| `win+ctrl+l`         | `cmd+ctrl+l`     | extension.brightscript.setOutputLogLevelFilter | Filter the BrightScript Output by log level (info, warn, debug)     |
-| `win+ctrl+i`         | `cmd+ctrl+i`     | extension.brightscript.setOutputIncludeFilter  | Filter the BrightScript Output by typing text you want to _include_ |
-| `win+ctrl+x`         | `cmd+ctrl+x`     | extension.brightscript.setOutputExcludeFilter  | Filter the BrightScript output by typing text you want to _exclude_ |
-| `ctrl+k`             | `cmd+k`          | extension.brightscript.toggleRemoteControlMode | Enables/disables the [remote control mode](./debugging/remote-control-mode.md) used to emulate a roku remote from your keyboard |
-| `ctrl+shift+v`       | `ctrl+shift+v`   | brighterscript.showPreview                     | Preview the transpiled code for the current BrighterScript file     |
+These are the shortcuts the extension adds. To change one, run **Preferences: Open Keyboard Shortcuts** from the Command Palette and search for the command ID.
 
-See [the remote-control-mode](./debugging/remote-control-mode.md) page for details about what keyboard shortcuts are available when **Remote Control Mode** is enabled.
+## Editing
+
+| Windows / Linux | Mac | Command ID | What it does |
+| --- | --- | --- | --- |
+| `Ctrl+Shift+V` | `Ctrl+Shift+V` | `brighterscript.showPreview` | Preview the BrightScript that the current BrighterScript (`.bs`) file compiles to |
+
+The standard VS Code shortcuts work for BrightScript too: **F12** for go to definition, **Alt+F12** to peek it, **Shift+F12** for find all references, and **Ctrl+Shift+O** (**Cmd+Shift+O**) for the symbols in the current file.
+
+## BrightScript Log output
+
+These work in the **BrightScript Log** output panel. See [Device logs](features.md#device-logs) for what each filter does.
+
+| Windows / Linux | Mac | Command ID | What it does |
+| --- | --- | --- | --- |
+| `Ctrl+L` | `Ctrl+L` | `extension.brightscript.markLogOutput` | Add a marker line to the log |
+| `Ctrl+Alt+K` | `Ctrl+Option+K` | `extension.brightscript.clearLogOutput` | Clear the log |
+| `Win+Ctrl+L` | `Cmd+Ctrl+L` | `extension.brightscript.setOutputLogLevelFilter` | Filter the log by log level |
+| `Win+Ctrl+I` | `Cmd+Ctrl+I` | `extension.brightscript.setOutputIncludeFilter` | Show only lines that contain some text |
+| `Win+Ctrl+X` | `Cmd+Ctrl+X` | `extension.brightscript.setOutputExcludeFilter` | Hide lines that contain some text |
+
+## Remote control mode
+
+| Windows / Linux | Mac | Command ID | What it does |
+| --- | --- | --- | --- |
+| `Ctrl+K` | `Cmd+K` | `extension.brightscript.toggleRemoteControlMode` | Turn [remote control mode](debugging/remote-control-mode.md) on or off |
+
+While remote control mode is on, most other keys are sent to the Roku instead of the editor. See [Remote Control Mode](debugging/remote-control-mode.md#key-bindings) for the full list.

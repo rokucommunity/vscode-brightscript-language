@@ -1,35 +1,44 @@
-# SourceMaps
+# Source Maps
 
-The extension has full support for [source maps](https://developer.mozilla.org/en-US/docs/Tools/Debugger/How_to/Use_a_source_map), which means that if your preprocessor has source map support then the extension will correctly translate breakpoints from source files into compiled locations and will translate compiled locations back to source locations. In this situation, you would want to set up your launch config like this:
+If a build tool changes your code before it's deployed, the line numbers on the device no longer match the lines in your editor. [Source maps](https://developer.mozilla.org/en-US/docs/Glossary/Source_map) fix that. When your build writes a `.map` file next to each output file, the debugger uses it to:
 
-```javascript
-//.vscode/launch.json
+- move each breakpoint from your source file to the matching line in the deployed file
+- show your source files, not the built ones, in the call stack and when the app pauses
+- turn file paths in crash logs and the device output back into links to your source
+
+[BrighterScript](https://github.com/rokucommunity/brighterscript) writes source maps when `sourceMap` is `true` in your `bsconfig.json`. Any other tool that writes standard source maps works too.
+
+## Setting it up
+Point [`rootDir`](launch-configuration.md#rootdir) at your build output, and run your build with [`preLaunchTask`](https://code.visualstudio.com/docs/debugtest/debugging-configuration#_launchjson-attributes):
+
+```jsonc title=".vscode/launch.json"
 {
-  "version": "0.2.0",
-  "configurations": [
-    {
-      //this is where your preprocessor puts the final code (including source maps)
-      "rootDir": "${workspaceFolder}/dist",
-      // run your preprocessor which writes the final code to `${workspaceFolder}/dist` (including source maps)
-      "preLaunchTask": "your-build-task-here",
-      //...other launch args
-    }
-  ]
+    "type": "brightscript",
+    "request": "launch",
+    "name": "BrightScript Debug: Launch",
+    // where your build writes its output, including the .map files
+    "rootDir": "${workspaceFolder}/dist",
+    // the label of the task in tasks.json that runs your build
+    "preLaunchTask": "build"
 }
 ```
 
-Your dist folder would look something like this after running your preprocessor.
+After the build, each output file should have a `.map` file next to it:
 
-
-```graphql
-./${workspaceFolder}/dist/
-  ├─ manifest
-  ├─ source/
-  │ ├─ main.brs
-  │ └─ main.brs.map
-  └─ components/
-    ├─ component1.xml
-    ├─ component1.xml.map
-    ├─ component1.brs
-    └─ component1.brs.map
+```text
+dist/
+├─ manifest
+├─ source/
+│  ├─ main.brs
+│  └─ main.brs.map
+└─ components/
+   ├─ HomeScene.xml
+   ├─ HomeScene.xml.map
+   ├─ HomeScene.brs
+   └─ HomeScene.brs.map
 ```
+
+The extension leaves `.map` files out of the package it deploys, so they don't take up space on the device.
+
+## Turning it off
+Source maps are on by default. Set [`enableSourceMaps`](launch-configuration.md#enablesourcemaps) to `false` to debug the built files directly.

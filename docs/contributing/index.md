@@ -1,85 +1,73 @@
 # Contributing
 
-This extension depends on several other RokuCommunity projects.
- - [BrighterScript](https://github.com/RokuCommunity/brighterscript) - provides the language server and much of the real-time validation you see when editing code.
- - [roku-debug](https://github.com/RokuCommunity/roku-debug) - Provides all the debug session functionality (like connecting via telnet, setting breakpoints, etc)
- - [roku-deploy](https://github.com/RokuCommunity/roku-deploy) - Handles the packaging of roku projects and other device tasks (like sending keyboard commands to the device)
- - [brighterscript-formatter](https://github.com/RokuCommunity/brighterscript-formatter) - Used to format code when the "Format Document" command is run in vscode.
+Contributions are welcome, from typo fixes to new features. If you're planning something big, open an issue or ask in the `#vscode-bs-lang-ext` channel of the [Roku Developers Slack](https://join.slack.com/t/rokudevelopers/shared_invite/zt-4vw7rg6v-NH46oY7hTktpRIBM_zGvwA) first, so we can help you find the right approach.
 
+## How the code is organized
+Much of what the extension does happens in other RokuCommunity projects. The fix you're after might belong in one of them:
 
-Wiring all of these up manually is a bit tedious, so we provide a simple way to quickly get started:
+| Project | What it does |
+| --- | --- |
+| [vscode-brightscript-language](https://github.com/rokucommunity/vscode-brightscript-language) | This repo: the VS Code integration, the sidebar panels, commands, device discovery and settings |
+| [brighterscript](https://github.com/rokucommunity/brighterscript) | The compiler and language server: validation, completions, go to definition and the other language features |
+| [roku-debug](https://github.com/rokucommunity/roku-debug) | The debug adapter: connecting to the device, breakpoints, variables, the debug console |
+| [roku-deploy](https://github.com/rokucommunity/roku-deploy) | Packaging apps, side-loading them, and other device requests |
+| [brighterscript-formatter](https://github.com/rokucommunity/brighterscript-formatter) | Code formatting |
 
-### The easy way
-In a terminal, you can execute the following commands to get completely up and running.
+## Setting up
+You need [Node.js](https://nodejs.org) and git.
+
+If you're only working in this repo:
+
 ```bash
-mkdir RokuCommunity && cd RokuCommunity && git clone https://github.com/rokucommunity/vscode-brightscript-language && cd vscode-brightscript-language && npm run install-local
+git clone https://github.com/rokucommunity/vscode-brightscript-language
+cd vscode-brightscript-language
+npm install
+npm run build
 ```
 
-This will do the following automatically for you:
- - create a dedicated `RokuCommunity/` folder to keep these related projects
- - Clone all necessary repositories at the same folder level
- - Install and build each dependency
- - Update this project's `package.json` to point to the local projects using a relative file scheme (i.e. `"roku-deploy": "file:../roku-deploy"`)
- - delete each dependency's folder in this project's node_modules folder to prevent conflicts.
- - run `npm install` in the root of this project.
+Open the folder in VS Code, pick the **Extension** launch configuration in the Run and Debug view, and press **F5**. That opens a second VS Code window (the Extension Development Host) with your build of the extension loaded. To debug roku-debug or the language server at the same time, use one of the combined launch configurations, like **Extension + Debug Server**.
 
+### Working on the other projects too
+To change one of the projects above and see the result in the extension, link local copies of them. This command clones all of them next to this repo, builds them, and points this project at the local copies:
 
-### The manual way
-You only need to install local copies of projects you actually want to work on. You can leave the others as npm modules. This workflow will show the process of installing all projects.
+```bash
+mkdir RokuCommunity
+cd RokuCommunity
+git clone https://github.com/rokucommunity/vscode-brightscript-language
+cd vscode-brightscript-language
+npm run install-local
+```
 
- 1. Clone the following projects to the parent folder as this project. (i.e. `C:\projects\vscode-brightscript-language`, `C:\projects\brighterscript`, etc...)
-    - [brighterscript](https://github.com/RokuCommunity/brighterscript)
-    - [brighterscript-formatter](https://github.com/RokuCommunity/brighterscript-formatter)
-    - [roku-debug](https://github.com/RokuCommunity/roku-debug)
-    - [roku-deploy](https://github.com/RokuCommunity/roku-deploy)
+It changes the dependencies in `package.json` to `file:` links like `"roku-debug": "file:../roku-debug"`. Don't commit those changes.
 
- 1. Inside each of the cloned repositories, run
-     ```bash
-     npm install && npm run build
-     ```
- 1. In `vscode-brightscript-language/node_modules`, delete any folders matching the above project names
- 1. Open `vscode-brightscript-language/package.json` and edit the `dependencies` to look like this:
+To link only some of the projects, clone the ones you want next to this repo, run `npm install && npm run build` in each, and change their entries in this project's `package.json` to `file:../<project>`. Then run `npm install` here.
 
-    ```js
-    {
-      "dependencies": {
-        //...
-        "brighterscript": "file:../brighterscript",
-        "brighterscript-formatter": "file:../brighterscript-formatter",
-        "roku-debug": "file:../roku-debug",
-        "roku-deploy": "file:../roku-deploy",
-        //...
-      }
-    }
-    ```
+## Making a change
+- Follow the [developer guidelines](developer-guidelines.md).
+- Add or update unit tests for what you changed. Run them with `npm test`.
+- Make sure `npm run lint` and `npm run build` pass.
+- Open a pull request. A bot comments on it with a build of the extension that anyone can install to try your change.
 
- 1. In the `vscode-brightscript-language` folder
-    ```bash
-    npm install && npm run build
-    ```
- 1. You're all set! Open the `vscode-brightscript-language` folder in vscode to start debugging. 
+For how the larger systems work, see [Device Discovery Internals](device-discovery.md).
 
-View our [developer guidelines](developer-guidelines.md) for more information on how to contribute to this extension. For how some of the bigger systems work under the hood, see [How Devices Are Discovered](device-discovery.md).
+## Working on these docs
+The docs live in the [`docs/`](https://github.com/rokucommunity/vscode-brightscript-language/tree/master/docs) folder of this repo. Run `npm run docs` for a local preview that reloads as you edit. [docs/README.md](https://github.com/rokucommunity/vscode-brightscript-language/blob/master/docs/README.md) covers how the site is built.
 
-To work on this documentation site, see [docs/README.md](https://github.com/rokucommunity/vscode-brightscript-language/blob/master/docs/README.md). In short, `npm run docs` starts a local preview with live reload.
+`extension-settings.md` and `debugging/launch-configuration.md` are generated from `package.json`. To change a setting's description, edit it in `package.json` and run `npm run build-docs`.
 
-You can also chat with us [on slack](https://join.slack.com/t/rokudevelopers/shared_invite/zt-4vw7rg6v-NH46oY7hTktpRIBM_zGvwA). (We're in the #vscode-bs-lang-ext channel).
+## Releases (maintainers)
+Releases of every RokuCommunity project are run from this repo:
 
-## Releases (Project Admins)
-If you need to deploy a release of any of the RokuCommunity projects, you can do the following:
-1. clone the vscode-brightscript-language project
-    ```bash
-    git clone https://github.com/rokucommunity/vscode-brightscript-language
-    cd vscode-brightscript-language
-    ```
-2. Run the `releases` npm script and follow the prompts
+1. Run the release script and follow the prompts:
+
     ```bash
     npm run releases
     ```
-3. For every changed project, you'll see a prompt to edit the changelog. 
-![](../images/releases-edit-changelog.png)
-    - Change `UNRELEASED` to the semantic version you want to use, save the changelog, then back in the terminal press enter on your keyboard to initialize the release.
-    ![](../images/releases-set-version.png)
-    - Delete any lines from the changelog that aren't overly important to the user (as changelogs should be for humans), since this process populates the changelog with every commit to the master branch for the current project and all commits to changed RokuCommunity dependencies. 
 
+2. For each project with changes, you're asked to edit its changelog.
 
+    ![The changelog editing prompt](../images/releases-edit-changelog.png)
+
+3. Change `UNRELEASED` to the version you're releasing. Trim the entries that don't matter to users (the list includes every commit, plus changes from the other RokuCommunity projects), save the changelog, then press **Enter** in the terminal to start the release.
+
+    ![Setting the version in the changelog](../images/releases-set-version.png)

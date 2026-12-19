@@ -39,10 +39,10 @@ To save your settings (and skip the prompts next time), create a `.vscode/launch
 Then press **F5** to launch. Replace `${promptForHost}` with your Roku's IP address (and `${promptForPassword}` with its password) to stop being asked. To keep the password out of source control, see [.env File](debugging/env-file.md).
 
 ## 5. Set a breakpoint
-Click in the gutter to the left of a line number in any `.brs` file to set a breakpoint, then launch again. When the app reaches that line, it pauses so you can inspect variables, step through the code and run code in the Debug Console.
+Click in the gutter to the left of a line number in any `.brs` file to set a breakpoint. When the app reaches that line, it pauses so you can inspect variables, step through the code and run code in the Debug Console.
 
 > [!NOTE]
-> Roku devices can't add breakpoints to a running app, so the extension adds them while it packages your app. After you add or remove a breakpoint, restart the debug session for it to take effect.
+> On Roku OS 12 and later, you can add and remove breakpoints while the app runs. On older devices, restart the debug session after changing breakpoints. See [Breakpoints](debugging/index.md#breakpoints) for details.
 
 ## Where to go next
 - [Features](features.md): everything the extension can do

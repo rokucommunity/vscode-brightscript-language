@@ -1,37 +1,35 @@
 # Developer Guidelines
 
-## Code Conventions
-- Boolean variables should have a logical word at or near the beginning of the name. Also, try to use variables that indicate the truthy state of the item instead of the falsey state.
-    - Use `isActive` instead of `active`
-    - Use `wasProcessed` instead of `processed`
-    - Use `isCompleted` instead of `isNotCompleted`
+These conventions keep the codebase consistent. ESLint enforces most formatting rules; run `npm run lint` to check.
 
-- Variable names should be `PascalCase` for classes and `camelCase` for variables, methods, functions and properties.
+## Naming
+- Use `PascalCase` for classes, and `camelCase` for variables, functions, methods and properties.
+- Start boolean names with a word like `is`, `has`, `was` or `should`, and name them for the true state:
+    - `isActive`, not `active`
+    - `wasProcessed`, not `processed`
+    - `isCompleted`, not `isNotCompleted`
 
-- Class constructors should be the first item in the class, above all methods and properties.
+## Code structure
+- Put a class's constructor first, above its properties and methods.
+- Give every import its own line:
 
-- All imports should be on their own line.
     ```typescript
-    //incorrect
-    import {A, B} from 'somewhere';
-    import {C} from 'c'; import {D} from 'd';
+    // incorrect
+    import { A, B } from 'somewhere';
+    import { C } from 'c'; import { D } from 'd';
 
-    //correct
+    // correct
     import {
         A,
         B
     } from 'somewhere';
-    import {C} from 'c';
-    import {D} from 'd';
+    import { C } from 'c';
+    import { D } from 'd';
     ```
 
-## Pull Requests
+## Pull requests
+- `npm run lint` and `npm run build` must pass with no errors.
+- Include unit tests that prove the new or changed behavior works. For a bug fix, add a test that fails without the fix. Tests also catch regressions in future changes.
+- If you add or change a setting or launch option, give it a clear `description` in `package.json`. The [settings reference](../extension-settings.md) is generated from it, and CI fails if one is missing.
 
-- `npm run lint` and `npm run build` must pass (no ESLint or TypeScript errors) before a pull request will be accepted.
-
-- Pull requests must include unit tests proving that the new or changed functionality works properly. This also helps to detect regressions that may be introduced in future changes.
-
-
-## Thanks!
-
-Thanks for your interest in contributing!
+Thanks for contributing!

@@ -1,123 +1,91 @@
 # Editing Setup
-## Standard Project Structure
-If your project is structured the way that Roku expects, then the language features will work with no configuration needed. Here are the default file patterns we use to find files:
-```javascript
+
+The language features (validation, go to definition, completions and the rest) come from the [BrighterScript](https://github.com/rokucommunity/brighterscript) language server. To check your code, it needs to know which files make up your app. For a standard Roku project, it works that out on its own. For anything else, you describe your project in a `bsconfig.json` file.
+
+## Standard projects
+If the `manifest` is at the root of your workspace, and your code is in the usual folders, there's nothing to set up:
+
+```text
+my-app/
+├─ manifest
+├─ components/
+│  ├─ HomeScene.brs
+│  └─ HomeScene.xml
+├─ images/
+│  └─ logo.png
+└─ source/
+   └─ main.brs
+```
+
+By default, the language server includes these files:
+
+```json
 [
+    "manifest",
     "source/**/*",
     "components/**/*",
-    "images/**/*",
-    "manifest"
+    "images/**/*"
 ]
 ```
 
-And here's an example file structure:
+## Other layouts: `bsconfig.json`
+For any other layout, create a `bsconfig.json` file at the root of your workspace. These are the options you'll need most. See the [BrighterScript docs](https://github.com/rokucommunity/brighterscript#bsconfigjson-options) for the rest.
 
+| Option | Description |
+| --- | --- |
+| `rootDir` | The folder that contains your `manifest`, relative to `bsconfig.json`. Defaults to the folder `bsconfig.json` is in. |
+| `files` | The file patterns that make up your app, relative to `rootDir`. Setting it replaces the defaults above. |
+| `diagnosticFilters` | Diagnostics to hide, by code or file. See [Ignoring Errors and Warnings](error-handling.md). |
+
+The extension also reads `bsconfig.json` when you launch a debug session, so options like `rootDir` and `files` don't need to be repeated in `launch.json`. See [Debugging Setup](../debugging/index.md#sharing-settings-with-bsconfigjson).
+
+### App in a subfolder
 ```text
-C:/Projects/YourAwesomeApp/
-  ├─ manifest
-  ├─ images/
-  │ └─ logo.jpeg
-  ├─ components/
-  │ ├─ HomeScene.brs
-  │ └─ HomeScene.xml
-  └─ source/
-    └─ main.brs
+my-workspace/
+├─ docs/
+└─ src/
+   ├─ manifest
+   ├─ components/
+   └─ source/
 ```
 
-
-## bsconfig.json
-In all other situations, you will need to create a `bsconfig.json` file at the root of your project. The following sections describe the various settings you can utilize to help VSCode to better understand your project.
-
-## Extra folders
-If your project has folders not part of the standard Roku structure, then you will need to specify all of the necessary files in the `files` array of your `bsconfig.json`.
-
-Consider this project that includes a `config/` folder:
-```text
-C:/Projects/YourAwesomeApp/
-  ├─ manifest
-  ├─ images/
-  │ └─ logo.jpeg
-  ├─ components/
-  │ ├─ HomeScene.brs
-  │ └─ HomeScene.xml
-  ├─ source/
-  | └─ main.brs
-  └─ config/
-    ├─ dev.json
-    ├─ test.json
-    └─ prod.json
+```json title="bsconfig.json"
+{
+    "rootDir": "src"
+}
 ```
 
-You would create the following `bsconfig.json`
-```javascript
+### Extra folders
+If your app uses folders outside the defaults, list every pattern in `files`, including the defaults you still want:
+
+```text
+my-app/
+├─ manifest
+├─ components/
+├─ images/
+├─ source/
+└─ config/
+   ├─ dev.json
+   └─ prod.json
+```
+
+```jsonc title="bsconfig.json"
 {
     "files": [
-        //default entries
+        "manifest",
         "source/**/*",
         "components/**/*",
         "images/**/*",
-        "manifest",
-        //your custom entries
+        // folders that aren't part of the defaults
         "config/**/*"
     ]
 }
 ```
 
-## Subdirectory
-If your project lives in a subdirectory, you should add a `rootDir` property to the `bsconfig.json`. 
+To include everything under `rootDir`, use `"files": ["**/*"]`.
 
-Consider this project:
+### Several projects in one workspace
+If your workspace has more than one app, give each its own `bsconfig.json`. The extension finds every `bsconfig.json` in the workspace and validates each project on its own. To list the projects yourself instead, use the [`brightscript.projects`](../extension-settings.md#brightscriptprojects) setting.
 
-```text
-C:/Projects/YourAwesomeApp/
-  ├─ docs/
-  │ └─ setup.md
-  └─ src/
-    ├─ manifest
-    ├─ components/
-    | └─ HomeScene.xml
-    └─ source/
-      └─ main.brs
-``` 
-
-You would have the following `bsconfig.json`:
-
-```javascript
-{
-    "rootDir": "./src"
-}
-```
-
-## Subdirectory and Extra Folders
-
-If your code is in a subdirectory and you have extra folders:
-```text
-C:/Projects/YourAwesomeApp/
-  ├─ docs/
-  │ └─ setup.md
-  └─ src/
-    ├─ manifest
-    ├─ components/
-    | └─ HomeScene.xml
-    ├─ source/
-    | └─ main.brs
-    └─ config/
-      ├─ dev.json
-      ├─ test.json
-      └─ prod.json
-``` 
-
-You would have the following `bsconfig.json`:
-
-```json
-{
-  "rootDir": "./src",
-  "files": [
-      //every file under the `src` folder should be included in the package
-      "**/*"
-  ]
-}
-```
-
-## Additional Options
-This project relies heavily on the [brighterscript](https://github.com/rokucommunity/brighterscript) project for language server support. See [this link](https://github.com/rokucommunity/brighterscript#bsconfigjson-options) to view all of the available `bsconfig.json` options.
+## Choosing a BrighterScript version
+The extension includes a recent version of BrighterScript. If your project builds with a different version (for example, one pinned in your `package.json`), set [`brightscript.bsdk`](../extension-settings.md#brightscriptbsdk) so the editor shows the same errors as your build. You can also click the BrighterScript item in the status bar and choose **Change Selected BrighterScript Version**.

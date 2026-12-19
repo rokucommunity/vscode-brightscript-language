@@ -16,7 +16,7 @@ The language features are powered by the [BrighterScript](https://github.com/rok
 - **Signature help** for function parameters (open parenthesis, or Ctrl/Cmd+Shift+Space)
 - **[Snippets](editing/snippets.md)** for common BrightScript and SceneGraph code
 - **Preview transpiled code**: see the BrightScript a BrighterScript file compiles to
-- **Pick your BrighterScript version** with the [`brightscript.bsdk`](extension-settings.md#brightscriptbsdk) setting, i.e. to match the version your project builds with
+- **Pick your BrighterScript version** with the [`brightscript.bsdk`](extension-settings.md#brightscriptbsdk) setting, for example to match the version your project builds with
 
 ## Running and debugging
 See [Debugging Setup](debugging/index.md) to get started, and [Launch Configuration](debugging/launch-configuration.md) for every option.
@@ -42,7 +42,7 @@ These panels show up in the Run and Debug sidebar.
 - **SceneGraph Inspector**: browse the running app's SceneGraph node tree, inspect and edit node fields, and see node counts by type
 - **Roku Registry**: view and edit the app's registry
 - **Roku File System**: browse the files on the device, across all of its volumes (like `pkg:/` and `tmp:/`)
-- **Roku App Overlays**: lay images over the Roku Device View, i.e. to compare your UI against a design mockup
+- **Roku App Overlays**: lay images over the Roku Device View, for example to compare your UI against a design mockup
 - **RTA Tools**: send any [Roku Test Automation](https://github.com/triwav/roku-test-automation) command to the device, and test how your app behaves under memory pressure
 - **Roku Automation**: build and run scripted sequences of steps, like key presses and text entry
 - **Roku REPL**: run BrightScript on the device while your app is running
@@ -63,9 +63,9 @@ The **BrightScript Log** output panel shows the device's output.
   - **Filename**: `KeyLogTester.brs(24)`
   - **Short**: `#1`
   - **Hidden**: no link text at all
-- **Filters**: show only the lines you care about with a log level filter (i.e. `^\[(info|warn|debug)\]`), an include filter (i.e. `NameOfSomeInterestingComponent`) and an exclude filter (i.e. `NameOfSomeNoisyComponent`)
+- **Filters**: show only the lines you care about with a log level filter (such as `^\[(info|warn|debug)\]`), an include filter (such as `NameOfSomeInterestingComponent`) and an exclude filter (such as `NameOfSomeNoisyComponent`)
 - **Mark** the log (Ctrl+L) to make it easy to find where something started
-- **Clear** the log (Ctrl+K). Use the extension's command to clear it (rather than VS Code's), or the clickable links and filters can get out of sync.
+- **Clear** the log (Ctrl+Alt+K, or Ctrl+Option+K on Mac). Use the extension's command to clear it (rather than VS Code's), or the clickable links and filters can get out of sync.
 - The log is searchable, and can be colorized with an extension like [Output Colorizer](https://marketplace.visualstudio.com/items?itemName=IBM.output-colorizer)
 
 See [Keyboard Shortcuts](keyboard-shortcuts.md) for all of the shortcuts.

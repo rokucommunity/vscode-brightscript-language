@@ -43,7 +43,7 @@ Allowed values:
 
 ### `brightscript.format.compositeKeywords`
 <!-- generated:start -->
-Forces all composite keywords (i.e. 'elseif', 'endwhile', etc...) to be consistent. If 'split', they are split into their alternatives ('else if', 'end while'). If 'combine', they are combined ('elseif', 'endwhile'). If null, they are not modified.
+Forces all composite keywords (e.g. 'elseif', 'endwhile') to be consistent. If 'split', they are split into their alternatives ('else if', 'end while'). If 'combine', they are combined ('elseif', 'endwhile'). If null, they are not modified.
 
 **Type:** `string` · **Default:** `"split"`
 
@@ -161,7 +161,7 @@ Properties:
 
 ### `brightscript.format.formatInteriorWhitespace`
 <!-- generated:start -->
-If true, all whitespace between items is reduced to exactly 1 space character,and certain keywords and operators are padded with whitespace (i.e. `1+1` becomes `1 + 1`)
+If true, all whitespace between items is reduced to exactly 1 space character, and certain keywords and operators are padded with whitespace (e.g. `1+1` becomes `1 + 1`)
 
 **Type:** `boolean` · **Default:** `true`
 <!-- generated:end -->
@@ -239,9 +239,9 @@ The BrighterScript version to use for the BrightScript and BrighterScript langua
 
 Supported values:
  - `"embedded"` (or omitted) - use the version of BrighterScript bundled with the extension
- - a path to a directory containing the `brighterscript` package (i.e. `"node_modules/brighterscript"`)
- - an npm version, range, or dist-tag (i.e. `"0.65.0"`, `"^0.65.0"`, or `"@next"`), which the extension will download and cache
- - a URL or path to a `.tgz` package (i.e. `"https://github.com/rokucommunity/brighterscript/releases/download/v0.0.0-packages/brighterscript-0.65.27.tgz"`)
+ - a path to a directory containing the `brighterscript` package (e.g. `"node_modules/brighterscript"`)
+ - an npm version, range, or dist-tag (e.g. `"0.65.0"`, `"^0.65.0"`, or `"@next"`), which the extension will download and cache
+ - a URL or path to a `.tgz` package (e.g. `"https://github.com/rokucommunity/brighterscript/releases/download/v0.0.0-packages/brighterscript-0.65.27.tgz"`)
 
 Relative paths are resolved relative to the file where the setting is defined:
  - in a `.code-workspace` file, relative to the directory containing the `.code-workspace` file (which does not need to be the project root)
@@ -249,9 +249,9 @@ Relative paths are resolved relative to the file where the setting is defined:
 
 The path may start with one of these variables:
  - `${workspaceFolder}` - in a `.code-workspace` file, this is the first workspace folder. In a folder's `.vscode/settings.json`, this is that folder.
- - `${workspaceFolder:name}` - the workspace folder with the given name (i.e. `"${workspaceFolder:app}/node_modules/brighterscript"`)
+ - `${workspaceFolder:name}` - the workspace folder with the given name (e.g. `"${workspaceFolder:app}/node_modules/brighterscript"`)
 
-Any other variable (i.e. `${env:MY_VAR}`) is not supported, and an error will be shown in the BrightScript extension output panel.
+Any other variable (e.g. `${env:MY_VAR}`) is not supported, and an error will be shown in the BrightScript extension output panel.
 
 When there are multiple sources, the first match wins:
  1. the value from the `.code-workspace` file
@@ -618,7 +618,7 @@ The default for the [`raleTrackerTaskFileLocation`](debugging/launch-configurati
 
 ### `brightscript.debug.autoRunSgDebugCommands`
 <!-- generated:start -->
-SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (i.e. `chanperf -r 10` or `clear_launch_caches`).
+SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (e.g. `chanperf -r 10` or `clear_launch_caches`).
 
 The default for the [`autoRunSgDebugCommands`](debugging/launch-configuration.md#autorunsgdebugcommands) option in every `launch.json` configuration.
 

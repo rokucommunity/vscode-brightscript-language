@@ -1,47 +1,70 @@
 # Ignoring Errors and Warnings
 
-## Ignore errors and warnings on a per-line basis
-In addition to disabling an entire class of errors in the `ignoreErrorCodes` array in `bsconfig.json`, you may also disable errors for a subset of the compiler rules within a file with the following comment flags:
- - `bs:disable-next-line`
- - `bs:disable-next-line: code1 code2 code3`
- - `bs:disable-line`
- - `bs:disable-line: code1 code2 code3`
+Sometimes a diagnostic is wrong for your code, or a warning just isn't useful to you. You can hide diagnostics for a single line, a block of code, a whole file, or your whole project.
 
-Here are some examples:
+Every diagnostic has a code, shown next to its message in the **Problems** panel and in the hover (for example, `1001`). Use the code to hide that one diagnostic while still seeing the rest.
 
-```vb
-sub Main()
-    'disable errors about invalid syntax here
+## The quickest way: quick fixes
+Put the cursor on a diagnostic and open the quick fix menu (the lightbulb, or **Ctrl+.** / **Cmd+.**). Every diagnostic has two quick fixes:
+
+- **Disable _code_ for this line** adds the code to a `bs:disable-next-line` comment above the line, creating the comment if there isn't one.
+- **Disable _code_ for this file** adds the code to a `bs:disable` comment at the top of the file, creating the comment if there isn't one.
+
+## For one line
+Add a comment on the line, or on the line before it:
+
+| Comment | Hides |
+| --- | --- |
+| `'bs:disable-line` | Every diagnostic on this line |
+| `'bs:disable-line: 1001 1002` | Only the listed codes on this line |
+| `'bs:disable-next-line` | Every diagnostic on the next line |
+| `'bs:disable-next-line: 1001 1002` | Only the listed codes on the next line |
+
+```brightscript
+sub main()
     'bs:disable-next-line
-    DoSomething(
+    doSomething(
 
-    DoSomething( 'bs:disable-line
+    doSomething( 'bs:disable-line
 
-    'disable errors about wrong parameter count
-    DoSomething(1,2,3) 'bs:disable-line
-
-    DoSomething(1,2,3) 'bs:disable-line:1002
+    'hide only "expected 0 arguments, but got 3"
+    doSomething(1, 2, 3) 'bs:disable-line: 1002
 end sub
 
-sub DoSomething()
+sub doSomething()
 end sub
 ```
 
-## Ignore errors and warnings for a block of code or whole file
-Use `bs:disable` and `bs:enable` to suppress diagnostics for a span of code. A `bs:disable` opens a suppression block, and a matching `bs:enable` closes it. If no `bs:enable` follows, the block runs to the end of the file, so a bare `bs:disable` at the top of a file suppresses the whole file.
+## For a block of code or a whole file
+`bs:disable` hides diagnostics from that line until a matching `bs:enable`, or to the end of the file if there isn't one. So a `bs:disable` at the top of a file covers the whole file.
 
- - `bs:disable`: suppress all diagnostics from this line until the next `bs:enable`
- - `bs:disable: code1 code2 code3`: suppress only the listed codes
- - `bs:enable`: close any open `bs:disable` block
- - `bs:enable: code1 code2 code3`: re-enable specific codes from an open `bs:disable`
+| Comment | Effect |
+| --- | --- |
+| `'bs:disable` | Hide every diagnostic until `bs:enable` |
+| `'bs:disable: 1001 1002` | Hide only the listed codes until `bs:enable` |
+| `'bs:enable` | End the `bs:disable` block |
+| `'bs:enable: 1001` | Show the listed codes again, while the rest stay hidden |
 
-```vb
+```brightscript
 ' bs:disable: 1001 1002
 
-sub Main()
-    DoSomething()
+sub main()
+    doSomething()
 end sub
 ```
+
+To hide everything except one code:
+
+```brightscript
+' bs:disable
+' bs:enable: 1001
+
+sub main()
+    doSomething()
+end sub
+```
+
+The same comments work in XML files:
 
 ```xml
 <?xml version="1.0" encoding="utf-8" ?>
@@ -50,21 +73,20 @@ end sub
 </component>
 ```
 
-`bs:enable: <code>` after a bare `bs:disable` re-enables one diagnostic while keeping the rest suppressed:
+## For the whole project
+To hide a diagnostic everywhere, or in a set of files, use `diagnosticFilters` in your [`bsconfig.json`](index.md#other-layouts-bsconfigjson):
 
-```vb
-' bs:disable
-'   1006 is still suppressed below, but 1001 reports normally
-' bs:enable: 1001
-
-sub Main()
-    DoSomething()
-end sub
+```jsonc title="bsconfig.json"
+{
+    "diagnosticFilters": [
+        // hide this code everywhere
+        1013,
+        // hide everything in third-party code
+        "source/vendor/**/*",
+        // hide one code in some files
+        { "src": "components/legacy/**/*", "codes": [1001] }
+    ]
+}
 ```
 
-## Quick fixes for disabling diagnostics
-Every diagnostic surfaced in the editor has two quick fixes for suppressing it without leaving the file:
- - **Disable {code} for this line: {message}**: appends the code to an existing `bs:disable-line` or `bs:disable-next-line` directive on or above the diagnostic line if there is one, otherwise inserts a new `bs:disable-next-line: {code}` directive above the diagnostic.
- - **Disable {code} for this file: {message}**: appends the code to an existing header-level `bs:disable` directive if there is one, otherwise inserts a new `bs:disable: {code}` directive at the top of the file.
-
-Open the quick-fix menu the same way you would for any other diagnostic (the lightbulb in the gutter, or `Ctrl+.` / `Cmd+.`).
+See the [BrighterScript docs](https://github.com/rokucommunity/brighterscript#bsconfigjson-options) for every option.

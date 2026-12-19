@@ -1,91 +1,39 @@
 # Variable Substitutions
 
-The BrightScript extension supports variable substitutions in launch.json configurations to make your debugging workflow more flexible and dynamic.
+Launch configurations support a few variables of their own, on top of VS Code's [built-in variables](https://code.visualstudio.com/docs/reference/variables-reference) like `${workspaceFolder}`. Most of them pick the device or password when the session starts, so one `launch.json` works for everyone on a team, whichever Roku they're using.
 
-## Overview
+| Variable | Use it in | Resolves to |
+| --- | --- | --- |
+| [`${promptForHost}`](#promptforhost) | `host` | Your active device, or a device you pick when the session starts |
+| [`${promptForPassword}`](#promptforpassword) | `password` | A password you type when the session starts |
+| [`${activeHostPassword}`](#activehostpassword) | `password` | The password saved for the active device |
+| `${host}` | `deepLinkUrl` | The device the session is using. See [Deep Linking](debugging/deep-linking.md). |
+| `${env:NAME}` | any option | An environment variable, or a value from your [`.env` file](debugging/env-file.md) |
 
-Variable substitutions allow you to avoid hardcoding values in your launch configurations. Instead of specifying static IP addresses or passwords, you can use variables that are resolved at runtime.
+## `${promptForHost}`
+This is the default for `host`. When the session starts:
 
-## Available Variable Substitutions
+1. If you've set an **active device** and it responds, the extension uses it without asking.
+2. Otherwise, it shows the device picker, which lists the Roku devices found on your network, lets you type an IP address, and remembers the last device you used.
 
-| Variable | Description | Behavior |
-|----------|-------------|----------|
-| `${promptForHost}` | Resolves to the active device when set and reachable; otherwise opens the device picker | Uses the active device after a successful health check, or shows the picker when no active device is set or the health check fails |
-| `${promptForPassword}` | Prompts you to enter the device password | Shows password input dialog when debugging starts |
-| `${activeHost}` | **Deprecated.** Alias for `${promptForHost}` | Same behavior as `${promptForHost}` |
-| `${activeHostPassword}` | Uses the password for the currently active device | Automatically uses device-specific password, or falls back to global password |
-| `${host}` | References the resolved host value | Can be used in other fields like `deepLinkUrl` |
+To set the active device, run **BrightScript: Set Active Device** from the Command Palette, or expand a device in the **Devices** panel and click **Set as Active Device**.
 
-## `${promptForHost}` - Smart Host Selection
+`${activeHost}` is an older name for `${promptForHost}`. It still works, but use `${promptForHost}` in new configurations.
 
-The most common variable substitution. Resolution order:
+## `${promptForPassword}`
+This is the default for `password`. Before asking, the extension tries the passwords it already knows for the device: one you saved for it in the **Devices** panel, one set for it in [`brightscript.devices`](extension-settings.md#brightscriptdevices), the [`brightscript.defaultDevicePassword`](extension-settings.md#brightscriptdefaultdevicepassword) setting, and the last password that worked. It checks each one against the device and uses the first one it accepts. If none work, it asks, and asks again if the device rejects what you type.
 
-1. If an **active device** is set (e.g. via the Roku Devices view or the `Set Active Device` command) and it passes a health check, it is used automatically — no prompt.
-2. Otherwise, VS Code shows the device picker, which:
-   - Lists discovered Roku devices (if device discovery is enabled)
-   - Allows manual IP entry
-   - Remembers the last used device
+## `${activeHostPassword}`
+Uses the password you've saved for the active device. This is useful when your devices don't all share the same developer password:
 
-```json
+```jsonc title=".vscode/launch.json"
 {
-    "host": "${promptForHost}"
+    "type": "brightscript",
+    "request": "launch",
+    "name": "BrightScript Debug: Launch",
+    "host": "${promptForHost}",
+    "password": "${activeHostPassword}"
 }
 ```
 
-To set an active device:
-
-- Open the Command Palette and run **BrightScript: Set Active Device**
-- Or, in the Roku Devices view, expand a device and click **⭐ Set as Active Device**
-
-## `${promptForPassword}` - Interactive Password Entry
-
-Prompts for the developer password when debugging starts:
-
-```json
-{
-    "password": "${promptForPassword}"
-}
-```
-
-## `${activeHost}` - Deprecated
-
-**Deprecated.** `${activeHost}` is now an alias for [`${promptForHost}`](#promptforhost---smart-host-selection) and is kept only for backwards compatibility. New configurations should prefer `${promptForHost}`, which now uses the active device automatically when set and reachable.
-
-## `${activeHostPassword}` - Device-Specific Password
-
-Uses the password stored for the currently active device. This allows different devices to have different developer passwords while maintaining the convenience of automatic password selection.
-
-### Basic Usage
-
-```json
-{
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "Launch",
-            "type": "brightscript",
-            "request": "launch",
-            "host": "${promptForHost}",
-            "password": "${activeHostPassword}"
-        }
-    ]
-}
-```
-
-### Setting Device Passwords
-
-To use `${activeHostPassword}` effectively, you should set passwords for individual devices:
-
-1. **Via Device List:**
-   - Open the Roku Devices view in the sidebar
-   - Expand a device to see its options
-   - Click "🔑 Set Device Password" 
-   - Enter the developer password for that specific device
-
-### Fallback Handling
-
-If you use `${activeHostPassword}` but no password is set for the active device, it will automatically fall back to the global password setting.
-
-This provides flexibility:
-- **When device-specific password is set**: Uses it automatically
-- **When no device password**: Falls back to global password configuration
+To save a device's password, expand the device in the **Devices** panel and click **Set Device Password**. If the active device has no saved password, or the device rejects it, the extension falls back to the same steps as `${promptForPassword}`.

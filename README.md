@@ -16,7 +16,7 @@ BrightScript Language packages your app, installs it on a Roku device and attach
 
 As you type, it checks your BrightScript and [BrighterScript](https://github.com/rokucommunity/brighterscript) code across your whole project, and catches syntax errors, calls to functions that don't exist and wrong argument counts. It also gives you go to definition, find references, code formatting, snippets and [much more](https://rokucommunity.github.io/vscode-brightscript-language/features).
 
-![Debugging a Roku app in VS Code](https://user-images.githubusercontent.com/2544493/78854455-5e08c880-79ef-11ea-8eb4-1f2d74230842.gif)
+![Debugging a Roku app in VS Code](docs/images/debugging-demo.gif)
 
 ## Documentation
 

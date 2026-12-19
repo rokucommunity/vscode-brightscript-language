@@ -1,21 +1,35 @@
-# Deep Linking (ECP)
+# Deep Linking
 
-You can launch a debug session with a deep link by setting the [`deepLinkUrl`](launch-configuration.md#deeplinkurl) property in your `launch.json` configuration.
+Set [`deepLinkUrl`](launch-configuration.md#deeplinkurl) to start a debug session with a [deep link](https://developer.roku.com/docs/developer-program/discovery/implementing-deep-linking.md), so you can test how your app handles a `contentId` and `mediaType` without navigating there by hand.
 
-```json
+```jsonc title=".vscode/launch.json"
 {
-  "type": "brightscript",
-  "rootDir": "${workspaceFolder}/dist",
-  "host": "192.168.1.2",
-  "deepLinkUrl": "http://${host}:8060/launch/dev?contentId=loganLucky123&mediaType=movie"
+    "type": "brightscript",
+    "request": "launch",
+    "name": "Debug: deep link to a movie",
+    "host": "${promptForHost}",
+    "rootDir": "${workspaceFolder}",
+    "deepLinkUrl": "http://${host}:8060/launch/dev?contentId=movie-1234&mediaType=movie"
 }
 ```
 
-There are several string placeholders you can use when defining your deep link url, but none of them are required.
+The URL is a standard [ECP](https://developer.roku.com/docs/developer-program/dev-tools/external-control-api.md) `launch` request for the dev app. Roku can't side-load an app straight into a deep link, so the extension side-loads the app as usual, closes it once it starts, and then launches it again with your URL.
 
-- `${host}` - the roku host. This is the `host` property set in your launch configuration. By using `${host}` in the deep link url, it prevents you from needing to update the host twice in your config when you want to change which Roku to debug.
+## Placeholders
+You can use these in `deepLinkUrl`:
 
-- `${promptForQueryParams}` - will pop up an input box at debug launch time, asking for the URL-encoded query parameters to pass to the deep link. 
-  - example: `"deepLinkUrl": "http://${host}:8060/launch/dev?${promptForQueryParams}"`
-- `${promptForDeepLinkUrl}` - if the entire `deepLinkUrl` is set to this, then at debug launch time, an input box will appear asking you to input the full deep link url. 
-  - example: `"deepLinkUrl": "${promptForDeepLinkUrl}"`
+| Placeholder | Replaced with |
+| --- | --- |
+| `${host}` | The device you're debugging on, so you don't have to repeat its address |
+| `${promptForQueryParams}` | A query string you type when the session starts, such as `contentId=movie-1234&mediaType=movie` |
+| `${promptForDeepLinkUrl}` | A whole URL you type when the session starts. Use it as the entire value of `deepLinkUrl`. |
+
+To pick the content each time you launch:
+
+```jsonc title=".vscode/launch.json"
+{
+    "deepLinkUrl": "http://${host}:8060/launch/dev?${promptForQueryParams}"
+}
+```
+
+Query parameters must be URL-encoded.

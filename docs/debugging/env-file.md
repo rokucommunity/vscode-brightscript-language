@@ -1,35 +1,31 @@
 # .env File
 
-If you change your `launch.json` settings regularly, or don't want to check certain values into version control, then another option is to store those values in a `.env` file. Then, reference it in your `launch.json` and use `${env:YOUR_VAR_NAME}` in `launch.json` settings. Here's an example.
+Values like your Roku's IP address and developer password are different on every developer's machine, and the password shouldn't be committed. Put them in a `.env` file instead, and reference them from `launch.json` with `${env:NAME}`. That way, the `launch.json` file can be shared in source control while each developer keeps their own `.env`.
 
-```json
-//launch.json
-
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      ...
-      "envFile": "${workspaceFolder}/.env",
-      "username": "${env:ROKU_USERNAME}",
-      "password": "${env:ROKU_PASSWORD}"
-      ...
-    }
-  ]
-}
-```
-
-```bash
-# .env
-
-#the username for the roku
-ROKU_USERNAME=rokudev
-#the password for the roku
+```dotenv title=".env"
+# the IP address of your Roku
+ROKU_HOST=192.168.1.17
+# the developer password you chose when you turned on developer mode
 ROKU_PASSWORD=password123
 ```
 
-This extension uses the [dotenv](https://www.npmjs.com/package/dotenv) npm module for parsing the `.env` files, so see [this link](https://github.com/motdotla/dotenv#rules) for syntax information.
+```jsonc title=".vscode/launch.json"
+{
+    "type": "brightscript",
+    "request": "launch",
+    "name": "BrightScript Debug: Launch",
+    "rootDir": "${workspaceFolder}",
+    "envFile": "${workspaceFolder}/.env",
+    "host": "${env:ROKU_HOST}",
+    "password": "${env:ROKU_PASSWORD}"
+}
+```
 
-## Process environment
+Add `.env` to your `.gitignore`.
 
-The `envFile` is optional. Any `${env:YOUR_VAR_NAME}` reference is resolved against the process environment (the environment VS Code was launched with) as well. When an `envFile` is provided, its values take precedence over the process environment. If the referenced `envFile` cannot be found, the extension falls back to the process environment instead of failing the debug session.
+The file is parsed with [dotenv](https://www.npmjs.com/package/dotenv); see its [rules](https://github.com/motdotla/dotenv#rules) for the full syntax.
+
+## Using environment variables without a file
+[`envFile`](launch-configuration.md#envfile) is optional. `${env:NAME}` also reads the environment VS Code was started with, which is handy in CI or when you set variables in your shell profile.
+
+When both have a value, the one in the `.env` file wins. If the `envFile` you set doesn't exist, the extension falls back to the process environment instead of failing the launch.
