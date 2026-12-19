@@ -2,6 +2,10 @@ import { env, window } from 'vscode';
 import { gte as semverGte } from 'semver';
 import * as vscode from 'vscode';
 import type { GlobalStateManager } from '../GlobalStateManager';
+import { util } from '../util';
+import { createLogger } from '../logging';
+
+const logger = createLogger('WhatsNewManager');
 
 const FILE_SCHEME = 'bs-whatsNew';
 
@@ -39,7 +43,7 @@ export class WhatsNewManager {
     ];
 
     public async showWelcomeOrWhatsNewIfRequired() {
-        let config = vscode.workspace.getConfiguration('brightscript');
+        let config = util.getConfiguration('brightscript');
         let isReleaseNotificationsEnabled = config.get('enableReleaseNotifications') === false ? false : true;
         //this is the first launch of the extension
         if (this.previousExtensionVersion === undefined) {
@@ -96,7 +100,7 @@ export class WhatsNewManager {
             uri = uri.with({ scheme: FILE_SCHEME });
             void vscode.commands.executeCommand('markdown.showPreview', uri, { sideBySide: false });
         } else {
-            console.error(`WhatsNewManager.showReleaseNotes: Unknown version: ${version}`);
+            logger.error(`WhatsNewManager.showReleaseNotes: Unknown version: ${version}`);
         }
     }
 }

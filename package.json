@@ -1,7 +1,7 @@
 {
     "name": "brightscript",
     "displayName": "BrightScript Language",
-    "version": "2.62.0",
+    "version": "3.0.1",
     "publisher": "RokuCommunity",
     "description": "Language support for Roku's BrightScript language.",
     "author": {
@@ -26,39 +26,43 @@
     },
     "scripts": {
         "postinstall": "cd webviews && npm install",
-        "preversion": "npm run build && npm run lint && npm run test && npm run check-extraneous",
+        "preversion": "npm run build && npm run lint && npm run check-webviews && npm run test && npm run check-extraneous && npm run audit",
         "vscode:prepublish": "npm run build",
         "copy-schema": "cpx ./node_modules/brighterscript/bsconfig.schema.json ./dist -L",
-        "build": "npm run copy-schema && tsc -p ./ && npm run build-webviews",
+        "build-bridge": "esbuild src/solidDevtools/bridge/index.ts --bundle --format=iife --target=es2016 --outfile=dist/solidDevtools/bridge.js",
+        "watch-bridge": "npm run build-bridge -- --watch=forever",
+        "build": "npm run copy-schema && npm run build-bridge && tsc -p ./ && npm run build-webviews",
         "build-webviews": "cd ./webviews && npm run build && cd ..",
         "lint": "eslint \"./src/**/*.ts\"",
-        "watch": "npm run copy-schema && tsc -w -p ./",
+        "check-webviews": "cd webviews && npm run check",
+        "audit": "npm audit --audit-level=high || audit-ci --config ./audit-ci.jsonc && cd webviews && npm run audit",
+        "watch": "npm run copy-schema && npm run build-bridge && tsc -w -p ./",
         "watch-webviews": "cd ./webviews && npm run watch",
         "watch-all": "ts-node ./scripts/watch-all.ts",
         "test": "nyc mocha",
         "test:nocover": "mocha",
-        "publish-coverage": "nyc report --reporter=text-lcov | coveralls",
         "check-extraneous": "npm list --production --parseable --depth=99999",
         "create-package": "vsce package",
         "package": "npm run build && vsce package",
         "package-local": "node scripts/package-local.js",
         "publish": "vsce publish",
-        "clean": "rimraf dist",
+        "clean": "node -e \"require('fs').rmSync('dist', {recursive: true, force: true})\"",
         "install-local": "npm i && ts-node scripts/install-local.ts",
         "install-pull-local": "node scripts/install-local.js --pull",
         "uninstall-local": "node scripts/uninstall-local.js",
-        "build-docs": "statigen -s docs -o .tmp/docs",
-        "watch-docs": "npm run build-docs -- --watch",
+        "build-docs": "cd docs && npm install && npm run build",
+        "watch-docs": "cd docs && npm install && npm run watch",
         "releases": "ts-node scripts/releases.ts",
         "sync-launch-settings": "ts-node scripts/sync-launch-settings.ts"
     },
     "dependencies": {
-        "@rokucommunity/logger": "^0.3.11",
+        "@rokucommunity/logger": "^0.4.2",
         "@vscode/extension-telemetry": "^0.4.7",
         "array-sort": "^1.0.0",
-        "brighterscript": "^0.70.4",
-        "brighterscript-formatter": "^1.7.22",
+        "brighterscript": "^0.73.5",
+        "brighterscript-formatter": "^1.8.3",
         "clone-deep": "^4.0.1",
+        "dayjs": "^1.11.12",
         "debounce": "^1.2.0",
         "dotenv": "^6.2.0",
         "eventemitter3": "^5.0.1",
@@ -69,21 +73,22 @@
         "iconv-lite": "0.4.24",
         "jszip": "^3.10.1",
         "just-throttle": "^4.0.1",
+        "lodash": "^4.17.21",
         "md5": "^2.3.0",
+        "minimatch": "^3.1.2",
         "node-cache": "^4.2.0",
         "node-ssdp": "^4.0.0",
         "open": "^8.4.2",
-        "postman-request": "^2.88.1-postman.32",
         "pretty-bytes": "^5.6.0",
         "resolve": "^1.22.8",
-        "roku-debug": "^0.22.7",
-        "roku-deploy": "^3.16.3",
-        "roku-test-automation": "^2.2.1",
+        "roku-debug": "^0.24.6",
+        "roku-deploy": "^4.0.0-alpha.9",
+        "roku-test-automation": "^3.0.0-alpha.4",
         "semver": "^7.1.3",
         "source-map": "^0.7.3",
         "strip-ansi": "^5.2.0",
         "thenby": "^1.3.4",
-        "undent": "^0.1.0",
+        "undent": "^1.0.1",
         "uuid": "^9.0.1",
         "vscode-languageclient": "^7.0.0",
         "vscode-uri": "^1.0.6",
@@ -99,39 +104,37 @@
         "@types/glob": "^7.1.1",
         "@types/lodash": "^4.17.7",
         "@types/md5": "^2.3.5",
-        "@types/mocha": "^7.0.2",
+        "@types/mocha": "^10.0.10",
         "@types/node": "^20.14.10",
         "@types/node-ssdp": "^3.3.0",
         "@types/prompt": "^1.1.2",
-        "@types/request": "^2.48.13",
         "@types/resolve": "^1.20.6",
         "@types/semver": "^7.1.0",
         "@types/sinon": "7.0.6",
         "@types/vscode": "^1.81.0",
         "@types/xml2js": "^0.4.14",
-        "@types/yargs": "^17.0.10",
+        "@types/yargs": "^15.0.5",
         "@typescript-eslint/eslint-plugin": "^5.14.0",
         "@typescript-eslint/parser": "^5.14.0",
-        "@vscode/vsce": "^2.22.0",
+        "@vscode/vsce": "^3.9.2",
+        "audit-ci": "^7.1.0",
         "chai": "^4.2.0",
         "chalk": "^4.1.2",
         "changelog-parser": "^2.8.0",
-        "coveralls-next": "^4.2.0",
-        "dayjs": "^1.11.12",
         "deferred": "^0.7.11",
+        "esbuild": "^0.28.0",
         "eslint": "^8.10.0",
+        "eslint-plugin-bridge": "file:eslint-local-rules",
         "eslint-plugin-github": "^4.3.5",
+        "eslint-plugin-import": "^2.26.0",
         "eslint-plugin-no-only-tests": "^2.6.0",
-        "lodash": "^4.17.21",
-        "mocha": "^9.1.3",
+        "mocha": "^10.8.2",
         "node-notifier": "^10.0.1",
         "nyc": "^15.0.0",
-        "ovsx": "^0.8.3",
+        "ovsx": "^1.0.2",
         "prompt": "^1.3.0",
-        "rimraf": "^3.0.0",
         "sinon": "^7.2.3",
         "source-map-support": "^0.5.21",
-        "statigen": "^0.5.2",
         "terminal-overwrite": "^2.0.1",
         "ts-node": "^10.9.1",
         "tslib": "^2.3.1",
@@ -139,6 +142,16 @@
         "typescript-json-schema": "^0.50.1",
         "vscode-tmgrammar-test": "^0.0.11",
         "yargs": "^16.2.0"
+    },
+    "overrides": {
+        "serialize-javascript": "^7.0.5",
+        "node-notifier": {
+            "uuid": "^11.1.1"
+        },
+        "istanbul-lib-processinfo": {
+            ".": "^3.0.1",
+            "rimraf": "^6.1.4"
+        }
     },
     "optionalDependencies": {
         "fsevents": "~2.3.2"
@@ -149,8 +162,15 @@
         "onLanguage:xml",
         "workspaceContains:**/manifest",
         "workspaceContains:**/bsconfig.json",
+        "workspaceContains:**/roku-config.ts",
+        "workspaceContains:**/roku-dev-config.json",
+        "workspaceContains:**/.roku/**",
         "onDebug",
-        "onTaskType:brightscript"
+        "onDebugDynamicConfigurations:brightscript",
+        "onTaskType:brightscript",
+        "onWebviewPanel:solidDevtoolsView",
+        "onWebviewPanel:rceVideoView",
+        "onWebviewPanel:sceneGraphInspectorView"
     ],
     "contributes": {
         "taskDefinitions": [
@@ -183,11 +203,29 @@
                     "id": "vscode-brightscript-language",
                     "title": "BrightScript Language",
                     "icon": "images/icons/logo.svg"
+                },
+                {
+                    "id": "roku-cloud-emulator",
+                    "title": "Roku Cloud Emulator",
+                    "icon": "images/Roku Cloud Emulator_textless_black_160x160.svg"
                 }
             ]
         },
         "views": {
+            "roku-cloud-emulator": [
+                {
+                    "id": "rceManagementView",
+                    "name": "Device Manager",
+                    "type": "webview"
+                }
+            ],
             "vscode-brightscript-language": [
+                {
+                    "id": "rokuProjectsView",
+                    "name": "Roku Projects",
+                    "icon": "$(project)",
+                    "when": "brightscript.hasRokuProjects && false"
+                },
                 {
                     "id": "devicesView",
                     "name": "Devices"
@@ -229,7 +267,8 @@
                 },
                 {
                     "id": "rokuCommandsView",
-                    "name": "Roku Commands",
+                    "contextualTitle": "RTA Tools",
+                    "name": "RTA Tools",
                     "type": "webview"
                 },
                 {
@@ -241,15 +280,41 @@
                     "id": "rokuReplView",
                     "name": "Roku REPL",
                     "type": "webview"
+                },
+                {
+                    "id": "solidDevtoolsView",
+                    "contextualTitle": "Solid Devtools",
+                    "name": "Solid Devtools",
+                    "type": "webview",
+                    "when": "!brightscript.solidDevtoolsPanelOpen"
                 }
             ]
         },
+        "submenus": [
+            {
+                "id": "brightscript.devicesView.filters",
+                "label": "Filter Devices",
+                "icon": "$(filter)"
+            }
+        ],
         "menus": {
             "editor/title": [
                 {
                     "when": "editorLangId == brighterscript && resourceScheme == file",
                     "command": "brighterscript.showPreviewToSide",
                     "group": "navigation"
+                },
+                {
+                    "when": "resourcePath in brightscript.rokuProjectConfigFiles",
+                    "command": "extension.brightscript.debugRokuProject",
+                    "group": "navigation"
+                }
+            ],
+            "editor/title/context": [
+                {
+                    "command": "extension.brightscript.debugRokuProject",
+                    "when": "resourcePath in brightscript.rokuProjectConfigFiles",
+                    "group": "debug@1"
                 }
             ],
             "debug/toolBar": [
@@ -291,14 +356,39 @@
                     "group": "navigation"
                 },
                 {
-                    "command": "extension.brightscript.clearCurrentDeviceList",
+                    "submenu": "brightscript.devicesView.filters",
+                    "when": "view == devicesView",
+                    "group": "navigation@0"
+                },
+                {
+                    "command": "extension.brightscript.enableDeviceDiscovery",
                     "when": "view == devicesView && !brightscript.deviceDiscovery.enabled",
-                    "group": "navigation"
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "extension.brightscript.disableDeviceDiscovery",
+                    "when": "view == devicesView && brightscript.deviceDiscovery.enabled",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "extension.brightscript.clearCurrentDeviceList",
+                    "when": "view == devicesView",
+                    "group": "navigation@2"
                 },
                 {
                     "command": "extension.brightscript.refreshDeviceList",
                     "when": "view == devicesView",
-                    "group": "navigation"
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "extension.brightscript.setDefaultDevicePassword",
+                    "when": "view == devicesView",
+                    "group": "1_devices@1"
+                },
+                {
+                    "command": "extension.brightscript.clearDefaultDevicePassword",
+                    "when": "view == devicesView && brightscript.hasDefaultDevicePassword",
+                    "group": "1_devices@2"
                 },
                 {
                     "command": "extension.brightscript.rokuRegistry.refreshRegistry",
@@ -351,14 +441,19 @@
                     "group": "navigation@3"
                 },
                 {
+                    "command": "extension.brightscript.rokuDeviceView.openVideoEditor",
+                    "when": "view == rokuDeviceView && brightscript.rokuDeviceView.isRceStreamActive",
+                    "group": "navigation@4"
+                },
+                {
                     "command": "extension.brightscript.rokuDeviceView.copyScreenshot",
                     "when": "view == rokuDeviceView",
-                    "group": "navigation@4"
+                    "group": "navigation@5"
                 },
                 {
                     "command": "extension.brightscript.disconnectFromDevice",
                     "when": "view == rokuDeviceView && brightscript.isOnDeviceComponentAvailable",
-                    "group": "navigation@5"
+                    "group": "navigation@6"
                 },
                 {
                     "command": "extension.brightscript.rokuAutomationView.startRecording",
@@ -426,6 +521,11 @@
                     "group": "navigation@1"
                 },
                 {
+                    "command": "extension.brightscript.openSolidDevtoolsInPanel",
+                    "when": "view == solidDevtoolsView",
+                    "group": "navigation@1"
+                },
+                {
                     "command": "extension.brightscript.disconnectFromDevice",
                     "when": "view == sceneGraphInspectorView && brightscript.isOnDeviceComponentAvailable",
                     "group": "navigation@2"
@@ -433,14 +533,101 @@
             ],
             "view/item/context": [
                 {
-                    "command": "extension.brightscript.setActiveDevice",
-                    "when": "view == devicesView && viewItem == device",
-                    "group": "navigation@1"
+                    "command": "extension.brightscript.debugRokuProject",
+                    "when": "view == rokuProjectsView && viewItem == rokuProject",
+                    "group": "inline"
                 },
                 {
-                    "command": "extension.brightscript.refreshDevice",
-                    "when": "view == devicesView && viewItem == device",
-                    "group": "navigation@2"
+                    "command": "extension.brightscript.devicesView.deviceMenu.setActiveDevice",
+                    "when": "view == devicesView && viewItem =~ /-notActive\\b/",
+                    "group": "1_primary@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.clearActiveDevice",
+                    "when": "view == devicesView && viewItem =~ /-isActive\\b/",
+                    "group": "1_primary@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.captureScreenshot",
+                    "when": "view == devicesView && viewItem =~ /^device\\b/",
+                    "group": "1_primary@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.watchDevice",
+                    "when": "view == devicesView && viewItem =~ /-cloud\\b/",
+                    "group": "1_primary@3"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.switchTvInput",
+                    "when": "view == devicesView && viewItem =~ /-isTv\\b/",
+                    "group": "1_primary@3"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.restartDevice",
+                    "when": "view == devicesView && viewItem =~ /-canRestart\\b/",
+                    "group": "2_device@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.checkAndInstallUpdates",
+                    "when": "view == devicesView && viewItem =~ /-canRestart\\b/",
+                    "group": "2_device@3"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.openWebPortal",
+                    "when": "view == devicesView && viewItem =~ /^device\\b/",
+                    "group": "3_web@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.viewRegistry",
+                    "when": "view == devicesView && viewItem =~ /-canViewRegistry\\b/",
+                    "group": "3_web@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.setDevicePassword",
+                    "when": "view == devicesView && viewItem =~ /-noPassword\\b/",
+                    "group": "4_password@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.changeDevicePassword",
+                    "when": "view == devicesView && viewItem =~ /-hasPassword\\b/",
+                    "group": "4_password@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.clearDevicePassword",
+                    "when": "view == devicesView && viewItem =~ /-hasPassword\\b/",
+                    "group": "4_password@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.addToUserSettings",
+                    "when": "view == devicesView && viewItem =~ /-notInUser\\b/",
+                    "group": "5_settings@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.editInUserSettings",
+                    "when": "view == devicesView && viewItem =~ /-inUser\\b/",
+                    "group": "5_settings@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.addToWorkspaceSettings",
+                    "when": "view == devicesView && viewItem =~ /-notInWorkspace\\b/",
+                    "group": "5_settings@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
+                    "when": "view == devicesView && viewItem =~ /-inWorkspace\\b/",
+                    "group": "5_settings@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.refreshDevice",
+                    "when": "view == devicesView && viewItem =~ /^device\\b/",
+                    "group": "6_device_management@1"
+                }
+            ],
+            "explorer/context": [
+                {
+                    "command": "extension.brightscript.debugRokuProject",
+                    "when": "resourcePath in brightscript.rokuProjectConfigFiles",
+                    "group": "debug@1"
                 }
             ],
             "webview/context": [
@@ -449,8 +636,288 @@
                     "when": "webviewId == rokuDeviceView"
                 }
             ],
-            "commandPalette": []
+            "brightscript.devicesView.filters": [
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled",
+                    "when": "!brightscript.devicesView.filter.devModeEnabled",
+                    "group": "1_devMode@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled.active",
+                    "when": "brightscript.devicesView.filter.devModeEnabled",
+                    "group": "1_devMode@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled",
+                    "when": "!brightscript.devicesView.filter.devModeDisabled",
+                    "group": "1_devMode@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled.active",
+                    "when": "brightscript.devicesView.filter.devModeDisabled",
+                    "group": "1_devMode@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.tv",
+                    "when": "!brightscript.devicesView.filter.tv",
+                    "group": "2_formFactor@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.tv.active",
+                    "when": "brightscript.devicesView.filter.tv",
+                    "group": "2_formFactor@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.setTopBox",
+                    "when": "!brightscript.devicesView.filter.setTopBox",
+                    "group": "2_formFactor@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.setTopBox.active",
+                    "when": "brightscript.devicesView.filter.setTopBox",
+                    "group": "2_formFactor@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.stick",
+                    "when": "!brightscript.devicesView.filter.stick",
+                    "group": "2_formFactor@3"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.stick.active",
+                    "when": "brightscript.devicesView.filter.stick",
+                    "group": "2_formFactor@3"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.online",
+                    "when": "!brightscript.devicesView.filter.online",
+                    "group": "3_connectivity@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.online.active",
+                    "when": "brightscript.devicesView.filter.online",
+                    "group": "3_connectivity@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.offline",
+                    "when": "!brightscript.devicesView.filter.offline",
+                    "group": "3_connectivity@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.offline.active",
+                    "when": "brightscript.devicesView.filter.offline",
+                    "group": "3_connectivity@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.userDefined",
+                    "when": "!brightscript.devicesView.filter.userDefined",
+                    "group": "4_source@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.userDefined.active",
+                    "when": "brightscript.devicesView.filter.userDefined",
+                    "group": "4_source@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.autoDetected",
+                    "when": "!brightscript.devicesView.filter.autoDetected",
+                    "group": "4_source@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.autoDetected.active",
+                    "when": "brightscript.devicesView.filter.autoDetected",
+                    "group": "4_source@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.local",
+                    "when": "!brightscript.devicesView.filter.local",
+                    "group": "5_kind@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.local.active",
+                    "when": "brightscript.devicesView.filter.local",
+                    "group": "5_kind@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.cloud",
+                    "when": "!brightscript.devicesView.filter.cloud",
+                    "group": "5_kind@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.cloud.active",
+                    "when": "brightscript.devicesView.filter.cloud",
+                    "group": "5_kind@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.resetFilters",
+                    "group": "9_reset@1"
+                }
+            ],
+            "commandPalette": [
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.tv",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.tv.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.setTopBox",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.setTopBox.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.stick",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.stick.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.online",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.online.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.offline",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.offline.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.userDefined",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.userDefined.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.autoDetected",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.autoDetected.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.local",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.local.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.cloud",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.cloud.active",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.setActiveDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.clearActiveDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.captureScreenshot",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.watchDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.switchTvInput",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.refreshDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.restartDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.checkAndInstallUpdates",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.openWebPortal",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.viewRegistry",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.setDevicePassword",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.changeDevicePassword",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.clearDevicePassword",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.addToUserSettings",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.editInUserSettings",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.addToWorkspaceSettings",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
+                    "when": "false"
+                }
+            ]
         },
+        "viewsWelcome": [
+            {
+                "view": "debug",
+                "contents": "[$(debug-alt) Debug Roku Project](command:extension.brightscript.debugRokuProject)\nAutomatically discovers Roku projects files in your workspace.",
+                "when": "workbenchState != empty && brightscript.hasRokuProjects"
+            }
+        ],
         "customEditors": [
             {
                 "viewType": "brightscript.perfettoViewer",
@@ -478,6 +945,12 @@
             {
                 "label": "BrightScript Debug",
                 "type": "brightscript",
+                "languages": [
+                    "brightscript",
+                    "brighterscript",
+                    "typescript",
+                    "typescriptreact"
+                ],
                 "program": "./dist/debugAdapter.js",
                 "runtime": "node",
                 "configurationAttributes": {
@@ -486,8 +959,73 @@
                         "properties": {
                             "host": {
                                 "type": "string",
-                                "description": "The host or ip address for the target Roku",
+                                "description": "The host or ip address for the target Roku. `device` is the preferred way to address the target device and supersedes this field.",
                                 "default": "${promptForHost}"
+                            },
+                            "device": {
+                                "description": "The canonical way to address the target device; supersedes `host`. Either a local network device (`{ host }`), or a Roku Cloud Emulator device addressed by serial number, management-api device id, or running instance URL. The Cloud Emulator api token always comes from the active Cloud Emulator account (managed from the Cloud Emulator panel, stored in VS Code secret storage) - it cannot be set here.",
+                                "oneOf": [
+                                    {
+                                        "type": "object",
+                                        "description": "A local network device.",
+                                        "required": [
+                                            "host"
+                                        ],
+                                        "properties": {
+                                            "host": {
+                                                "type": "string",
+                                                "description": "IP address or hostname of the device."
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "errorMessage": "Address the device by exactly one of: host (local network), esn, id, or instanceUrl (Cloud Emulator)."
+                                    },
+                                    {
+                                        "type": "object",
+                                        "description": "A Roku Cloud Emulator device addressed by serial number (ESN). Its api token always comes from the active Cloud Emulator account and cannot be set here.",
+                                        "required": [
+                                            "esn"
+                                        ],
+                                        "properties": {
+                                            "esn": {
+                                                "type": "string",
+                                                "description": "The device's serial number (ESN)."
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "errorMessage": "Address the device by exactly one of: host (local network), esn, id, or instanceUrl (Cloud Emulator)."
+                                    },
+                                    {
+                                        "type": "object",
+                                        "description": "A Roku Cloud Emulator device addressed by management-api device id. Its api token always comes from the active Cloud Emulator account and cannot be set here.",
+                                        "required": [
+                                            "id"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "number",
+                                                "description": "The Roku Cloud Emulator management-api device id."
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "errorMessage": "Address the device by exactly one of: host (local network), esn, id, or instanceUrl (Cloud Emulator)."
+                                    },
+                                    {
+                                        "type": "object",
+                                        "description": "A Roku Cloud Emulator device addressed directly by its running instance's api URL. Its api token always comes from the active Cloud Emulator account and cannot be set here.",
+                                        "required": [
+                                            "instanceUrl"
+                                        ],
+                                        "properties": {
+                                            "instanceUrl": {
+                                                "type": "string",
+                                                "description": "The running instance's api URL."
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "errorMessage": "Address the device by exactly one of: host (local network), esn, id, or instanceUrl (Cloud Emulator)."
+                                    }
+                                ]
                             },
                             "deepLinkUrl": {
                                 "type": "string",
@@ -503,6 +1041,18 @@
                                 "type": "string",
                                 "description": "The root directory that contains your Roku project. This path should point to the folder containing your manifest file",
                                 "default": "${workspaceFolder}"
+                            },
+                            "tsPath": {
+                                "type": "string",
+                                "description": "Device path to the app's compiled JS bundle the JS debugger should attach to. Overrides the `ts_path` value from the app's manifest.",
+                                "examples": [
+                                    "pkg:/source/compiled/main.js"
+                                ]
+                            },
+                            "waitForJsDebugger": {
+                                "type": "boolean",
+                                "description": "When launching a TS/JS app, ask the device to hold app startup until the JS debugger attaches (by appending `inspect=1` to the sideload form) so breakpoints in startup code get hit. Set to false as an escape hatch in case this causes launch issues.",
+                                "default": true
                             },
                             "debugRootDir": {
                                 "type": "string",
@@ -589,6 +1139,11 @@
                                             "description": "Should this component library be installed onto the Roku device during the sideloading process? Component libraries are installed in the order they're found in this array, so it is recommended to keep all `install: true` component libraries at the top of the array. \n\nTo utilize this component library in your application, set `dcl_channel_ids=DCLHelloLib:devlib_dcl_1` (where 1 is the 1-based position in this array)",
                                             "default": false
                                         },
+                                        "enablePostfix": {
+                                            "type": "boolean",
+                                            "description": "Should this component library's files be renamed with a `__lib<index>` postfix during staging? Postfixing renames the library's files and rewrites the references between them so the debugger can map device-reported file paths back to the component library they came from. This covers BrightScript and XML files as well as any file imported via `<script>` tags (which can have any extension). Set to `false` to leave file names untouched (for example, when the library loads files by a fixed name at runtime); source mapping for this library's files will be degraded while debugging.",
+                                            "default": true
+                                        },
                                         "outFile": {
                                             "type": "string",
                                             "description": "A file name and extension used as the static file name for the zip. You can use manifest values in this property such as ${title} to be inferred from the library's manifest file.",
@@ -597,6 +1152,13 @@
                                                 "LibName.zip"
                                             ],
                                             "pattern": "^(.*)(\\.zip)$"
+                                        },
+                                        "tsPath": {
+                                            "type": "string",
+                                            "description": "Device path to this component library's compiled JS bundle (same meaning as the `ts_path` manifest value). When the app's own manifest has no `ts_path`, the first component library with a `tsPath` becomes the target the JS debugger attaches to.",
+                                            "examples": [
+                                                "pkg:/source/compiled/main.js"
+                                            ]
                                         },
                                         "files": {
                                             "type": "array",
@@ -1058,6 +1620,12 @@
                                 "deprecationMessage": "Use `fileLogging` option instead",
                                 "description": "A path to a file where all brightscript console output will be written. If null or empty, file logging will be disabled."
                             },
+                            "debugAdapterProtocolLogging": {
+                                "type": "boolean",
+                                "default": false,
+                                "description": "Log all Debug Adapter Protocol (DAP) communication between VS Code and the debug adapter. Each session writes a new timestamped file to the workspace's `logs/` folder. Useful for crash diagnostics. Can also be set as a VS Code workspace/user setting.",
+                                "deprecationMessage": "Experimental and subject to change"
+                            },
                             "packageTask": {
                                 "type": "string",
                                 "description": "Task to run instead of roku-deploy to produce the .zip file that will be uploaded to the Roku."
@@ -1175,9 +1743,9 @@
                 "id": "jsonc",
                 "filenamePatterns": [
                     "bsconfig.json",
-                    "*bsconfig.json",
+                    "*bsconfig*.json",
                     "brsconfig.json",
-                    "*brsconfig.json"
+                    "*brsconfig*.json"
                 ]
             },
             {
@@ -1238,11 +1806,11 @@
         ],
         "jsonValidation": [
             {
-                "fileMatch": "*bsconfig.json",
+                "fileMatch": "*bsconfig*.json",
                 "url": "./dist/bsconfig.schema.json"
             },
             {
-                "fileMatch": "*brsconfig.json",
+                "fileMatch": "*brsconfig*.json",
                 "url": "./dist/bsconfig.schema.json"
             }
         ],
@@ -1256,6 +1824,16 @@
                 "language": "brighterscript",
                 "scopeName": "source.brs",
                 "path": "./syntaxes/brightscript.tmLanguage.json"
+            },
+            {
+                "scopeName": "source.brs.embedded.xml",
+                "path": "./syntaxes/brightscript-cdata.tmLanguage.json",
+                "injectTo": [
+                    "text.xml"
+                ],
+                "embeddedLanguages": {
+                    "meta.embedded.block.brs": "brightscript"
+                }
             }
         ],
         "snippets": [
@@ -1944,6 +2522,12 @@
                         "description": "If true, ensure exactly 1 space between an associative array literal key and its colon. If false, all space between the key and its colon will be removed",
                         "scope": "resource"
                     },
+                    "brightscript.format.insertSpaceAfterConditionalCompileSymbol": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "If true, a space is inserted after the `#` in conditional compile directives (i.e. `# if true`). If false, no space is inserted (i.e. `#if true`)",
+                        "scope": "resource"
+                    },
                     "brightscript.format.formatSingleLineCommentType": {
                         "type": "string",
                         "description": "Forces all single-line comments to use the same style",
@@ -2004,7 +2588,7 @@
                     },
                     "brightscript.bsdk": {
                         "type": "string",
-                        "description": "Path to the BrighterScript module to use for the BrightScript and BrighterScript language features",
+                        "markdownDescription": "The BrighterScript version to use for the BrightScript and BrighterScript language features. Can be `embedded`, an npm version/range/dist-tag, a URL or path to a `.tgz`, or a path to a brighterscript package directory. Relative paths are resolved relative to the `.code-workspace` file or workspace folder where this is defined. Paths may start with `${workspaceFolder}` or `${workspaceFolder:name}`.",
                         "scope": "resource"
                     },
                     "brightscript.npmCacheRetentionDays": {
@@ -2119,6 +2703,18 @@
                 }
             },
             {
+                "id": "experimental",
+                "title": "Experimental",
+                "properties": {
+                    "brightscript.experimental.all": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Enable every experimental feature in this section, regardless of each feature's own setting. Changing this requires a window reload.",
+                        "scope": "window"
+                    }
+                }
+            },
+            {
                 "id": "deviceDiscovery",
                 "title": "Device Discovery",
                 "properties": {
@@ -2134,10 +2730,10 @@
                         "description": "If set to true, the extension will automatically watch and scan the network for online Roku devices. This can be pared with the ${promptForHost} option in the launch config to display a list of online Rokus, removing the need to constantly change the host IP in your config files.",
                         "scope": "resource"
                     },
-                    "brightscript.deviceDiscovery.includeNonDeveloperDevices": {
+                    "brightscript.deviceDiscovery.heartbeatLogging": {
                         "type": "boolean",
                         "default": false,
-                        "description": "If set to true, the extension will also include devices that do not have their developer mode enabled that are found on the network.",
+                        "description": "Log every ssdp:alive heartbeat to the 'BrightScript Extension' output panel, including the serial number, time since last seen, and whether the device-online notification was suppressed or fired. Useful for verifying heartbeat suppression behavior. Leave disabled in normal use.",
                         "scope": "resource"
                     },
                     "brightscript.deviceDiscovery.concealDeviceInfo": {
@@ -2145,6 +2741,186 @@
                         "default": false,
                         "description": "If set to true, the extension will randomize the numbers and letters in the following fields (useful for hiding your sensitive device fields when creating public screenshots or demos). ['udn', 'device-id', 'advertising-id', 'wifi-mac', 'ethernet-mac', 'serial-number', 'keyed-developer-id']",
                         "scope": "resource"
+                    },
+                    "brightscript.devices": {
+                        "type": "array",
+                        "default": [],
+                        "description": "Hand-curated list of Roku devices that always appear in the device list, regardless of network discovery.",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "host"
+                            ],
+                            "properties": {
+                                "host": {
+                                    "type": "string",
+                                    "description": "IP address or hostname of the device. Used as a location hint to speed up device detection on the network."
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "Friendly name for the device (overrides discovered name)"
+                                },
+                                "serialNumber": {
+                                    "type": "string",
+                                    "description": "Serial number (if known). Used for merging with discovered devices and cache lookup."
+                                },
+                                "password": {
+                                    "type": "string",
+                                    "description": "Developer password for this device"
+                                }
+                            }
+                        },
+                        "scope": "resource"
+                    },
+                    "brightscript.defaultDevicePassword": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Default developer password applied to any device that does not have its own password configured. Leave empty to disable.",
+                        "scope": "application"
+                    }
+                }
+            },
+            {
+                "id": "devicesView",
+                "title": "Devices View",
+                "properties": {
+                    "brightscript.devicesView.filters.devModeEnabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show devices with developer mode enabled in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.devModeDisabled": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices with developer mode disabled in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.tv": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show TV devices in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.setTopBox": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show set-top boxes in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.stick": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show streaming sticks in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.online": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show online devices in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.offline": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show offline devices in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.userDefined": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show user-defined devices (devices listed in your settings) in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.autoDetected": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show auto-detected devices (discovered on the network) in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.local": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show local (LAN) devices in the Devices view.",
+                        "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.cloud": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show Roku Cloud Emulator devices in the Devices view.",
+                        "scope": "application"
+                    }
+                }
+            },
+            {
+                "id": "deviceQuickPick",
+                "title": "Device Quick Pick",
+                "properties": {
+                    "brightscript.deviceQuickPick.filters.devModeEnabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show devices with developer mode enabled in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.devModeDisabled": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices with developer mode disabled in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.tv": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show TV devices in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.setTopBox": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show set-top boxes in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.stick": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show streaming sticks in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.online": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show online devices in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.offline": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show offline devices in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.userDefined": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show user-defined devices (devices listed in your settings) in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.autoDetected": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show auto-detected devices (discovered on the network) in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.local": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show local (LAN) devices in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.cloud": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show Roku Cloud Emulator devices in the device quick pick.",
+                        "scope": "application"
                     }
                 }
             },
@@ -2201,6 +2977,24 @@
                         "type": "boolean",
                         "default": true,
                         "description": "If true, the debugger will use the new BrightScript debug protocol, and will disable the telnet debugger. See this link for more details: https://developer.roku.com/en-ca/docs/developer-program/debugging/socket-based-debugger.md",
+                        "scope": "resource"
+                    },
+                    "brightscript.debug.waitForJsDebugger": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "When launching a TS/JS app, ask the device to hold app startup until the JS debugger attaches (by appending `inspect=1` to the sideload form) so breakpoints in startup code get hit. Set to false as an escape hatch in case this causes launch issues.",
+                        "scope": "resource"
+                    },
+                    "brightscript.debug.jsPathTrace": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Diagnostic logging for TS/JS (Hermes) debugging. Logs the computed remoteRoot/localRoot, the CDP proxy's activity, and every path-bearing DAP message to the extension output channel, and writes the full js-debug CDP wire log (including its sourcemap path-mapping decisions) to `<workspace>/logs/`. Enable this when breakpoints don't bind, when a stop opens a duplicate/phantom tab, or when you see \"Could not load source ... Unable to retrieve source content\".",
+                        "scope": "resource"
+                    },
+                    "brightscript.debug.forceJsDebugRelay": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Forces the local JS-debug relay for LAN devices on every platform. The relay is always used for RCE devices, and on Windows where it corrects js-debug's malformed four-slash file:// breakpoint urls. This setting is primarily for testing the relay path from macOS/Linux.",
                         "scope": "resource"
                     },
                     "brightscript.debug.enableSourceMaps": {
@@ -2731,6 +3525,13 @@
                         ],
                         "scope": "resource"
                     },
+                    "brightscript.debug.debugAdapterProtocolLogging": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Log all Debug Adapter Protocol (DAP) communication between VS Code and the debug adapter. Each session writes a new timestamped file to the workspace's `logs/` folder. Useful for crash diagnostics. Can also be set per-launch in launch.json.",
+                        "deprecationMessage": "Experimental and subject to change",
+                        "scope": "resource"
+                    },
                     "brightscript.debug.showHiddenVariables": {
                         "type": "boolean",
                         "description": "Show variables that are prefixed with a special prefix designated to be hidden",
@@ -2865,11 +3666,44 @@
                         "type": "string",
                         "description": "Directory where screenshots will be saved. If omitted, screenshots will be saved to the OS's temporary directory. Supports absolute paths (e.g., \"/Users/username/Desktop\" on macOS, \"C:\\\\Users\\\\username\\\\Desktop\" on Windows) and relative paths (e.g., \"debug/screenshots\" or \"debug\\\\screenshots\" on Windows) which are resolved relative to the workspace folder. ${workspaceFolder} is also supported and will point to the first workspace found.",
                         "scope": "resource"
+                    },
+                    "brightscript.solidDevtools.enabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Inject the Solid Devtools on-device bridge into RSG/TypeScript apps during debug staging (dev builds only — apps without a ts_path manifest entry are unaffected).",
+                        "scope": "resource"
                     }
                 }
             }
         ],
         "commands": [
+            {
+                "command": "extension.brightscript.openSolidDevtoolsInPanel",
+                "title": "Open Solid Devtools In New Window",
+                "category": "BrightScript",
+                "icon": "$(link-external)"
+            },
+            {
+                "command": "extension.brightscript.debugRokuProject",
+                "title": "Debug Roku Project",
+                "icon": "$(debug-start)",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.rce.addAccount",
+                "title": "Add Cloud Emulator Account",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.rce.switchAccount",
+                "title": "Switch Cloud Emulator Account",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.rce.removeAccount",
+                "title": "Remove Cloud Emulator Account",
+                "category": "BrightScript"
+            },
             {
                 "command": "extension.brightscript.startTracing",
                 "title": "Start Perfetto Tracing",
@@ -3017,7 +3851,7 @@
             },
             {
                 "command": "extension.brightscript.custom8080Command",
-                "title": "custom - Enter any command string to be run on port 8080'",
+                "title": "custom - Enter any command string to be run on port 8080",
                 "category": "Brightscript Debug"
             },
             {
@@ -3087,6 +3921,11 @@
             {
                 "command": "extension.brightscript.pressHomeButton",
                 "title": "Press the Home button on the Roku remote",
+                "category": "Brightscript"
+            },
+            {
+                "command": "extension.brightscript.restartDevApplication",
+                "title": "Restart the currently installed dev application on the Roku device",
                 "category": "Brightscript"
             },
             {
@@ -3176,6 +4015,11 @@
                 "category": "Brightscript"
             },
             {
+                "command": "extension.brightscript.pressPower",
+                "title": "Press the Power button on the Roku remote",
+                "category": "Brightscript"
+            },
+            {
                 "command": "extension.brightscript.pressPowerOff",
                 "title": "Press the PowerOff button on the Roku remote",
                 "category": "Brightscript"
@@ -3218,6 +4062,11 @@
             {
                 "command": "extension.brightscript.pressExit",
                 "title": "Press the Exit button on the Roku remote",
+                "category": "Brightscript"
+            },
+            {
+                "command": "extension.brightscript.pressGuide",
+                "title": "Press the Guide button on the Roku remote",
                 "category": "Brightscript"
             },
             {
@@ -3289,6 +4138,121 @@
                 }
             },
             {
+                "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled",
+                "title": "☐ Dev Mode Enabled",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.devModeEnabled.active",
+                "title": "☑ Dev Mode Enabled",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled",
+                "title": "☐ Dev Mode Disabled",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.devModeDisabled.active",
+                "title": "☑ Dev Mode Disabled",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.tv",
+                "title": "☐ TV",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.tv.active",
+                "title": "☑ TV",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.setTopBox",
+                "title": "☐ Set Top Box",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.setTopBox.active",
+                "title": "☑ Set Top Box",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.stick",
+                "title": "☐ Streaming Stick",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.stick.active",
+                "title": "☑ Streaming Stick",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.online",
+                "title": "☐ Online",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.online.active",
+                "title": "☑ Online",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.offline",
+                "title": "☐ Offline",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.offline.active",
+                "title": "☑ Offline",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.userDefined",
+                "title": "☐ User Defined",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.userDefined.active",
+                "title": "☑ User Defined",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.autoDetected",
+                "title": "☐ Auto Detected",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.autoDetected.active",
+                "title": "☑ Auto Detected",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.local",
+                "title": "☐ Local",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.local.active",
+                "title": "☑ Local",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.cloud",
+                "title": "☐ Cloud",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.cloud.active",
+                "title": "☑ Cloud",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.resetFilters",
+                "title": "Reset Filters",
+                "category": "BrightScript"
+            },
+            {
                 "command": "extension.brightscript.clearCurrentDeviceList",
                 "title": "Clear Device List",
                 "category": "BrightScript",
@@ -3301,6 +4265,35 @@
                 "icon": "$(refresh)"
             },
             {
+                "command": "extension.brightscript.setDefaultDevicePassword",
+                "title": "Set Default Device Password",
+                "category": "BrightScript",
+                "icon": "$(key)"
+            },
+            {
+                "command": "extension.brightscript.clearDefaultDevicePassword",
+                "title": "Clear Default Device Password",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.enableDeviceDiscovery",
+                "title": "Enable Device Discovery",
+                "category": "BrightScript",
+                "icon": {
+                    "light": "./images/icons/radio-tower-off-light.svg",
+                    "dark": "./images/icons/radio-tower-off-dark.svg"
+                }
+            },
+            {
+                "command": "extension.brightscript.disableDeviceDiscovery",
+                "title": "Disable Device Discovery",
+                "category": "BrightScript",
+                "icon": {
+                    "light": "./images/icons/radio-tower-light.svg",
+                    "dark": "./images/icons/radio-tower-dark.svg"
+                }
+            },
+            {
                 "command": "extension.brightscript.setActiveDevice",
                 "title": "Set as Active Device",
                 "category": "BrightScript",
@@ -3308,9 +4301,131 @@
             },
             {
                 "command": "extension.brightscript.refreshDevice",
-                "title": "Refresh Device",
+                "title": "refresh",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.restartDevice",
+                "title": "Restart Device",
                 "category": "BrightScript",
-                "icon": "$(refresh)"
+                "icon": "$(debug-restart)"
+            },
+            {
+                "command": "extension.brightscript.devicesView.checkAndInstallUpdates",
+                "title": "Check for Software Updates",
+                "category": "BrightScript",
+                "icon": "$(cloud-download)"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.setActiveDevice",
+                "title": "⭐ Set as Active Device",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.clearActiveDevice",
+                "title": "⭐ Clear Active Device",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.captureScreenshot",
+                "title": "📷 Capture Screenshot",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.watchDevice",
+                "title": "🎥 Watch Device",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.switchTvInput",
+                "title": "📺 Switch TV Input",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.refreshDevice",
+                "title": "refresh",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.restartDevice",
+                "title": "🔁 Restart Device",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.checkAndInstallUpdates",
+                "title": "🔄 Check for Software Updates",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.openWebPortal",
+                "title": "🔗 Open Device Web Portal",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.viewRegistry",
+                "title": "📋 View Registry",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.setDevicePassword",
+                "title": "🔑 Set Device Password",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.changeDevicePassword",
+                "title": "🔑 Change Device Password",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.clearDevicePassword",
+                "title": "🗑️ Clear Device Password",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.addToUserSettings",
+                "title": "👤 Add to User Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.editInUserSettings",
+                "title": "👤 Edit in User Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.addToWorkspaceSettings",
+                "title": "📁 Add to Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
+                "title": "📁 Edit in Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.addDeviceToUserSettings",
+                "title": "Add to User Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.addDeviceToWorkspaceSettings",
+                "title": "Add to Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.editDeviceInUserSettings",
+                "title": "Edit in User Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.editDeviceInWorkspaceSettings",
+                "title": "Edit in Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.clearConfiguredDevices",
+                "title": "Clear All Configured Devices",
+                "category": "BrightScript",
+                "icon": "$(clear-all)"
             },
             {
                 "command": "extension.brightscript.rokuRegistry.refreshRegistry",
@@ -3322,19 +4437,19 @@
                 "command": "extension.brightscript.rokuRegistry.clearRegistry",
                 "title": "Clear Registry",
                 "category": "BrightScript",
-                "icon": "$(trash)"
+                "icon": "$(clear-all)"
             },
             {
                 "command": "extension.brightscript.rokuRegistry.importRegistry",
-                "title": "Import Registry",
+                "title": "Upload Registry",
                 "category": "BrightScript",
-                "icon": "$(arrow-down)"
+                "icon": "$(cloud-upload)"
             },
             {
                 "command": "extension.brightscript.rokuRegistry.exportRegistry",
-                "title": "Export Registry",
+                "title": "Download Registry",
                 "category": "BrightScript",
-                "icon": "$(browser)"
+                "icon": "$(cloud-download)"
             },
             {
                 "command": "extension.brightscript.openRegistryInBrowser",
@@ -3462,6 +4577,13 @@
                 "title": "Copy Screenshot",
                 "category": "BrightScript",
                 "icon": "$(clippy)"
+            },
+            {
+                "command": "extension.brightscript.rokuDeviceView.openVideoEditor",
+                "title": "Open Video in Editor Tab",
+                "category": "BrightScript",
+                "icon": "$(link-external)",
+                "enablement": "brightscript.rokuDeviceView.isRceStreamActive"
             },
             {
                 "command": "extension.brightscript.disconnectFromDevice",
@@ -4436,7 +5558,8 @@
         ],
         "reporter": [
             "text-summary",
-            "html"
+            "html",
+            "lcovonly"
         ],
         "sourceMap": true,
         "instrument": true,

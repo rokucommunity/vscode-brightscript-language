@@ -3,9 +3,13 @@ import { isChanperfEvent, isLaunchStartEvent, isLogOutputEvent, isRendezvousEven
 import type { DeclarationProvider } from './DeclarationProvider';
 import type { LogDocumentLinkProvider } from './LogDocumentLinkProvider';
 import { CustomDocumentLink } from './LogDocumentLinkProvider';
+import { util } from './util';
 import * as fsExtra from 'fs-extra';
 import type { BrightScriptLaunchConfiguration } from './DebugConfigurationProvider';
 import stripAnsi from 'strip-ansi';
+import { createLogger } from './logging';
+
+const logger = createLogger('LogOutputManager');
 
 export class LogLine {
     constructor(
@@ -113,7 +117,7 @@ export class LogOutputManager {
     }
 
     private loadConfigSettings() {
-        let config: any = vscode.workspace.getConfiguration('brightscript') || {};
+        let config: any = util.getConfiguration('brightscript') || {};
         this.includeStackTraces = config.output?.includeStackTraces;
         this.isFocusingOutputOnLaunch = config?.output?.focusOnLaunch === false ? false : true;
         this.isClearingOutputOnLaunch = config?.output?.clearOnLaunch === false ? false : true;
@@ -258,12 +262,12 @@ export class LogOutputManager {
                 if (!this.includeStackTraces) {
                     // filter out debugger noise
                     if (this.debugStartRegex.exec(line)) {
-                        console.log('start MicroDebugger block');
+                        logger.log('start MicroDebugger block');
                         this.isInMicroDebugger = true;
                         this.isNextBreakpointSkipped = false;
                         line = 'Pausing for a breakpoint...';
                     } else if (this.isInMicroDebugger && (this.debugEndRegex.exec(line))) {
-                        console.log('ended MicroDebugger block');
+                        logger.log('ended MicroDebugger block');
                         this.isInMicroDebugger = false;
                         if (this.isNextBreakpointSkipped) {
                             line = '\n**Was a bogus breakpoint** Skipping!\n';
@@ -272,7 +276,7 @@ export class LogOutputManager {
                         }
                     } else if (this.isInMicroDebugger) {
                         if (this.launchConfig.enableDebuggerAutoRecovery && line.startsWith('Break in ')) {
-                            console.log('this block is a break: skipping it');
+                            logger.log('this block is a break: skipping it');
                             this.isNextBreakpointSkipped = true;
                         }
                         line = null;

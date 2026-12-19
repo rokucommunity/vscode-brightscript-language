@@ -13,13 +13,30 @@ module.exports = {
     plugins: [
         '@typescript-eslint',
         'no-only-tests',
-        'github'
+        'github',
+        //local plugin (file:eslint-local-rules) — rules specific to the on-device bridge
+        'bridge',
+        'import'
     ],
     extends: [
         'eslint:all',
         'plugin:@typescript-eslint/all'
     ],
     rules: {
+        //fail if a runtime source file imports a package that isn't listed in `dependencies`.
+        //this catches the case where a package used at runtime is only present in `devDependencies`,
+        //which gets stripped when the extension is packaged into a .vsix (see the dayjs regression).
+        //devDependencies are only permitted in the test/tooling globs listed below.
+        'import/no-extraneous-dependencies': ['error', {
+            devDependencies: [
+                'scripts/**',
+                'benchmarks/**',
+                '.eslintrc.js',
+                '**/*.config.*'
+            ],
+            optionalDependencies: false,
+            peerDependencies: true
+        }],
         '@typescript-eslint/parameter-properties': 'off',
         '@typescript-eslint/array-type': 'off',
         '@typescript-eslint/consistent-type-assertions': 'off',
@@ -184,6 +201,20 @@ module.exports = {
     },
     //disable some rules for certain files
     overrides: [{
+        //On-device Solid Devtools bridge (Hermes 0.12). It is esbuild-bundled and PREPENDED
+        //to the app bundle post-build, so it bypasses the SDK's Babel block-scoping transform
+        //— and esbuild cannot lower let/const to var. So the bridge relies on Hermes' native
+        //block scoping. The custom `bridge/no-loop-closure-capture` rule guards the one runtime
+        //hazard: a closure created directly in a loop that escapes and captures a loop-scoped
+        //binding (per-iteration `let`/`const` semantics Hermes may not honor). ESLint's built-in
+        //`no-loop-func` misses this (it trusts spec per-iteration semantics). Immediately-invoked
+        //reads via `untrackRead(() => …)` are exempt by the rule's allow-list.
+        files: ['src/solidDevtools/bridge/**/*.ts'],
+        excludedFiles: ['**/*.spec.ts'],
+        rules: {
+            'bridge/no-loop-closure-capture': 'error'
+        }
+    }, {
         //these files are getting deleted soon, so ignore the eslint warnings for now
         files: ['src/brsTypes/**/*.ts'],
         rules: {
@@ -202,6 +233,8 @@ module.exports = {
     }, {
         files: ['*.spec.ts'],
         rules: {
+            //spec files only run with devDependencies installed, so extraneous-dependency checks don't apply
+            'import/no-extraneous-dependencies': 'off',
             '@typescript-eslint/no-extraneous-class': 'off',
             '@typescript-eslint/no-unsafe-assignment': 'off',
             '@typescript-eslint/no-unsafe-call': 'off',

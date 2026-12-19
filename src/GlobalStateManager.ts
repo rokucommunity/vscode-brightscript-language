@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { util } from './util';
 
 export class GlobalStateManager {
     constructor(
@@ -15,13 +16,15 @@ export class GlobalStateManager {
         debugProtocolPopupSnoozeUntilDate: 'debugProtocolPopupSnoozeUntilDate',
         debugProtocolPopupSnoozeValue: 'debugProtocolPopupSnoozeValue',
         lastSeenDevicesByNetwork: 'lastSeenDevicesByNetwork',
-        deviceCache: 'deviceCache'
+        deviceCache: 'deviceCache',
+        serialNumberByIpForNetwork: 'serialNumberByIpForNetwork',
+        lastAliveTimestamp: 'lastAliveTimestamp'
     };
     private remoteTextHistoryLimit: number;
     private remoteTextHistoryEnabled: boolean;
 
     private updateFromVsCodeConfiguration() {
-        let config: any = vscode.workspace.getConfiguration('brightscript') || {};
+        let config: any = util.getConfiguration('brightscript') || {};
         this.remoteTextHistoryLimit = (config.sendRemoteTextHistory || { limit: 30 }).limit;
         this.remoteTextHistoryEnabled = config.sendRemoteTextHistory?.enabled;
     }
@@ -161,6 +164,131 @@ export class GlobalStateManager {
         void this.context.globalState.update(this.keys.lastSeenDevicesByNetwork, undefined);
     }
 
+    /**
+     * Get serial number for an IP address.
+     * First checks the current network, then falls back to searching all networks for the most recent entry.
+     * Used for host-only configured devices to look up cached device info.
+     */
+    public getSerialNumberForIp(ip: string, currentNetworkId?: string): string | undefined {
+        this.clearExpiredEntriesSerialNumberByIpForNetwork();
+        const map = this.context.globalState.get<IpToSerialNumberMap>(this.keys.serialNumberByIpForNetwork) || {};
+        // First, check the current network
+        if (currentNetworkId) {
+            const currentNetworkEntry = map[currentNetworkId]?.[ip];
+            if (currentNetworkEntry) {
+                return currentNetworkEntry.serialNumber;
+            }
+        }
+
+        // Fall back to searching all networks, return most recent by timestamp
+        let mostRecent: { serialNumber: string; timestamp: number } | undefined;
+        for (const networkId in map) {
+            const networkMap = map[networkId];
+            const entry = networkMap?.[ip];
+            if (entry && (!mostRecent || entry.timestamp > mostRecent.timestamp)) {
+                mostRecent = entry;
+            }
+        }
+
+        return mostRecent?.serialNumber;
+    }
+
+    /**
+     * Save IP→serialNumber mapping for the specified network. Called when a device is successfully resolved.
+     * Ensures uniqueness: removes any existing entry with the same serial number (device moved IPs).
+     * IP uniqueness is implicit since IP is the key.
+     */
+    public setSerialNumberForIp(networkId: string, ip: string, serialNumber: string): void {
+        const map = this.context.globalState.get<IpToSerialNumberMap>(this.keys.serialNumberByIpForNetwork) || {};
+        if (!map[networkId]) {
+            map[networkId] = {};
+        }
+
+        // Remove any existing entry with the same serial number (device moved IPs)
+        for (const existingIp in map[networkId]) {
+            if (map[networkId][existingIp].serialNumber === serialNumber && existingIp !== ip) {
+                delete map[networkId][existingIp];
+            }
+        }
+
+        map[networkId][ip] = { serialNumber: serialNumber, timestamp: Date.now() };
+        void this.context.globalState.update(this.keys.serialNumberByIpForNetwork, map);
+    }
+
+    /**
+     * Get the most recent IP address for a given serial number.
+     * Checks current network first, then falls back to any network.
+     */
+    public getIpForSerial(serialNumber: string, currentNetworkId?: string): string | undefined {
+        this.clearExpiredEntriesSerialNumberByIpForNetwork();
+        const map = this.context.globalState.get<IpToSerialNumberMap>(this.keys.serialNumberByIpForNetwork) || {};
+
+        // First try: Current network mapping
+        if (currentNetworkId && map[currentNetworkId]) {
+            for (const [ip, entry] of Object.entries(map[currentNetworkId])) {
+                if (entry.serialNumber === serialNumber) {
+                    return ip;
+                }
+            }
+        }
+
+        // Fallback: Any network, return the most recently updated IP for this serial
+        let mostRecent: { ip: string; timestamp: number } | undefined;
+        for (const networkId in map) {
+            const networkMap = map[networkId];
+            for (const [ip, entry] of Object.entries(networkMap)) {
+                if (entry.serialNumber === serialNumber) {
+                    if (!mostRecent || entry.timestamp > mostRecent.timestamp) {
+                        mostRecent = { ip: ip, timestamp: entry.timestamp };
+                    }
+                }
+            }
+        }
+
+        return mostRecent?.ip;
+    }
+
+    /**
+     * Clear the IP→serialNumber map
+     */
+    public clearSerialNumberByIpForNetwork(): void {
+        void this.context.globalState.update(this.keys.serialNumberByIpForNetwork, undefined);
+    }
+
+    private LAST_AUDIT_TIME_SERIALNUMBER_BY_IP_FOR_NETWORK = 0;
+    /**
+     * Clear expired entries from the IP→serialNumber map (same expiration as other cached data)
+     */
+    public clearExpiredEntriesSerialNumberByIpForNetwork(): void {
+        const now = Date.now();
+        if (now - this.LAST_AUDIT_TIME_SERIALNUMBER_BY_IP_FOR_NETWORK < 24 * 60 * 60 * 1_000) {
+            return;
+        }
+        this.LAST_AUDIT_TIME_SERIALNUMBER_BY_IP_FOR_NETWORK = now;
+
+        const map = this.context.globalState.get<IpToSerialNumberMap>(this.keys.serialNumberByIpForNetwork) || {};
+        let changed = false;
+
+        for (const networkId in map) {
+            const networkMap = map[networkId];
+            for (const ip in networkMap) {
+                if (now - networkMap[ip].timestamp > this.LAST_SEEN_NETWORK_EXPIRATION) {
+                    delete networkMap[ip];
+                    changed = true;
+                }
+            }
+            // Remove empty network entries
+            if (Object.keys(networkMap).length === 0) {
+                delete map[networkId];
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            void this.context.globalState.update(this.keys.serialNumberByIpForNetwork, map);
+        }
+    }
+
 
     private expireOldLastSeenNetworks(networks: Record<string, LastSeenNetworkEntry>): Record<string, LastSeenNetworkEntry> {
         const now = Date.now();
@@ -170,6 +298,17 @@ export class GlobalStateManager {
             }
         }
         return networks;
+    }
+
+    public getLastAliveTimestamp(key: string): number | undefined {
+        const map = this.context.globalState.get<Record<string, number>>(this.keys.lastAliveTimestamp) || {};
+        return map[key];
+    }
+
+    public setLastAliveTimestamp(key: string, timestamp: number): void {
+        const map = this.context.globalState.get<Record<string, number>>(this.keys.lastAliveTimestamp) || {};
+        map[key] = timestamp;
+        void this.context.globalState.update(this.keys.lastAliveTimestamp, map);
     }
 
     /**
@@ -189,12 +328,24 @@ interface LastSeenNetworkEntry {
 }
 
 /**
- * Cached device details (RokuDeviceDetails without transient deviceState)
+ * Cached device details (RokuDevice without transient deviceState)
  */
 export interface CachedDevice {
-    location: string;
     serialNumber: string;
-    ip: string;
     deviceInfo: Record<string, any>;
     createdAt: number;
 }
+
+
+/**
+ * Entry in the IP→serialNumber map
+ */
+interface IpToSerialNumberEntry {
+    serialNumber: string;
+    timestamp: number;
+}
+
+/**
+ * Per-network IP→serialNumber mapping with timestamps
+ */
+type IpToSerialNumberMap = Record<string, Record<string, IpToSerialNumberEntry>>;
