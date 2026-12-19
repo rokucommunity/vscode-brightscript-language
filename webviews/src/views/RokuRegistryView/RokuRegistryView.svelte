@@ -1,7 +1,7 @@
 <script lang="ts">
     window.vscode = acquireVsCodeApi();
     import { odc, intermediary } from '../../ExtensionIntermediary';
-    import JSONTreePage from './JSONTreePage/JSONTreePage.svelte';
+    import RegistryTree from './RegistryTree.svelte';
     import { registryView } from './RokuRegistryView';
     import OdcSetupSteps from '../../shared/OdcSetupSteps.svelte';
     import Loader from '../../shared/Loader.svelte';
@@ -17,9 +17,15 @@
         odcAvailable = message.context.odcAvailable;
         if (odcAvailable) {
             loading = true;
-            const { values } = await odc.readRegistry();
-            registryValues = registryView.formatValues(values);
-            loading = false;
+            try {
+                const { values } = await odc.readRegistry();
+                registryValues = registryView.formatValues(values);
+            } catch (e) {
+                console.error('Error reading registry', e);
+                registryValues = {};
+            } finally {
+                loading = false;
+            }
         } else {
             registryValues = {}
         }
@@ -41,5 +47,14 @@
 {:else if loading}
     <Loader />
 {:else if Object.keys(registryValues).length > 0}
-    <JSONTreePage registryValues={registryValues} />
+    <RegistryTree bind:registryValues />
+{:else}
+    <p class="empty-state">Registry is empty.</p>
 {/if}
+
+<style>
+    .empty-state {
+        padding: 10px;
+        opacity: 0.7;
+    }
+</style>

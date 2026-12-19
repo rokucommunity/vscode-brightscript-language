@@ -1,4 +1,3 @@
-import * as request from 'postman-request';
 import * as vscode from 'vscode';
 import BrightScriptFileUtils from './BrightScriptFileUtils';
 import { GlobalStateManager } from './GlobalStateManager';
@@ -7,16 +6,24 @@ import { captureScreenshotCommand } from './commands/CaptureScreenshotCommand';
 import { rekeyAndPackageCommand } from './commands/RekeyAndPackageCommand';
 import { languageServerInfoCommand } from './commands/LanguageServerInfoCommand';
 import { util } from './util';
-import { util as rokuDebugUtil } from 'roku-debug/dist/util';
 import type { RemoteControlManager, RemoteControlModeInitiator } from './managers/RemoteControlManager';
 import type { WhatsNewManager } from './managers/WhatsNewManager';
-import type { DeviceManager, RokuDevice } from './deviceDiscovery/DeviceManager';
-import * as xml2js from 'xml2js';
+import type { ConfiguredDevice, DeviceManager, HostWithDeviceInfo, RokuDevice } from './deviceDiscovery/DeviceManager';
 import { firstBy } from 'thenby';
 import type { UserInputManager } from './managers/UserInputManager';
 import { clearNpmPackageCacheCommand } from './commands/ClearNpmPackageCacheCommand';
 import type { LocalPackageManager } from './managers/LocalPackageManager';
 import { profilingCommands } from './commands/ProfilingCommands';
+import type { CredentialStore } from './managers/CredentialStore';
+import type { DeviceTargetManager } from './managers/DeviceTargetManager';
+import { vscodeContextManager } from './managers/VscodeContextManager';
+import type { DevicesViewProvider } from './viewProviders/DevicesViewProvider';
+import { DEVICE_FILTER_KEYS } from './deviceFilters';
+import { rokuDeploy, isLocalDeviceConfig } from 'roku-deploy';
+import type { DeviceConfig, RemoteKeyText } from 'roku-deploy';
+import { createLogger } from './logging';
+
+const logger = createLogger('BrightScriptCommands');
 
 export class BrightScriptCommands {
 
@@ -26,13 +33,14 @@ export class BrightScriptCommands {
         private context: vscode.ExtensionContext,
         private deviceManager: DeviceManager,
         private userInputManager: UserInputManager,
-        private localPackageManager: LocalPackageManager
+        private localPackageManager: LocalPackageManager,
+        private credentialStore: CredentialStore,
+        private deviceTargetManager: DeviceTargetManager
     ) {
         this.fileUtils = new BrightScriptFileUtils();
     }
 
     private fileUtils: BrightScriptFileUtils;
-    public host: string;
     public password: string;
     public workspacePath: string;
     private keypressNotifiers = [] as ((key: string, literalCharacter: boolean) => void)[];
@@ -41,7 +49,7 @@ export class BrightScriptCommands {
 
         brighterScriptPreviewCommand.register(this.context);
         languageServerInfoCommand.register(this.context, this.localPackageManager);
-        captureScreenshotCommand.register(this.context, this);
+        captureScreenshotCommand.register(this.context, this.deviceTargetManager);
         rekeyAndPackageCommand.register(this.context, this, this.userInputManager);
         clearNpmPackageCacheCommand.register(this.context, this.localPackageManager);
         profilingCommands.register(this.context);
@@ -63,7 +71,12 @@ export class BrightScriptCommands {
 
         // Refresh a single device (inline button on hover in devices panel)
         this.registerCommand('refreshDevice', async (item: { key: string }) => {
-            await this.deviceManager.checkDeviceHealth({ serialNumber: item.key }, true);
+            //item.key is the DeviceManager key (`s:`, `i:` or `rce:` prefixed), not a bare serial number
+            const device = this.deviceManager.getDevice(item.key);
+            if (!device) {
+                return;
+            }
+            await this.deviceManager.healthCheckDevice(device, true);
         });
 
         this.registerCommand('sendRemoteText', async () => {
@@ -76,12 +89,11 @@ export class BrightScriptCommands {
                 placeholder: 'Press enter to send all typed characters to the Roku',
                 items: items
             });
-            console.log('userInput', stuffUserTyped);
+            logger.log('userInput', stuffUserTyped);
 
             if (stuffUserTyped) {
                 new GlobalStateManager(this.context).addTextHistory(stuffUserTyped);
                 let fallbackToHttp = true;
-                await this.getRemoteHost();
                 //TODO fix SceneGraphDebugCommandController to not timeout so quickly
                 // try {
                 //     let commandController = new SceneGraphDebugCommandController(this.host);
@@ -90,7 +102,7 @@ export class BrightScriptCommands {
                 //         fallbackToHttp = false;
                 //     }
                 // } catch (error) {
-                //     console.error(error);
+                //     logger.error(error);
                 //     // Let this fallback to the old HTTP based logic
                 // }
 
@@ -125,6 +137,10 @@ export class BrightScriptCommands {
 
         this.registerCommand('pressHomeButton', async () => {
             await this.sendRemoteCommand('Home');
+        });
+
+        this.registerCommand('restartDevApplication', async () => {
+            await this.restartDevApplication();
         });
 
         this.registerCommand('pressUpButton', async () => {
@@ -231,6 +247,10 @@ export class BrightScriptCommands {
             }
         });
 
+        this.registerCommand('pressPower', async () => {
+            await this.sendRemoteCommand('Power');
+        });
+
         this.registerCommand('pressPowerOff', async () => {
             await this.sendRemoteCommand('PowerOff');
         });
@@ -267,7 +287,11 @@ export class BrightScriptCommands {
             await this.sendRemoteCommand('Exit');
         });
 
-        this.registerCommand('changeTvInput', async (host?: string) => {
+        this.registerCommand('pressGuide', async () => {
+            await this.sendRemoteCommand('Guide');
+        });
+
+        this.registerCommand('changeTvInput', async (reference?: string | { key?: string }) => {
             const selectedInput = await vscode.window.showQuickPick([
                 'InputHDMI1',
                 'InputHDMI2',
@@ -278,7 +302,7 @@ export class BrightScriptCommands {
             ]);
 
             if (selectedInput) {
-                await this.sendRemoteCommand(selectedInput, host);
+                await this.sendRemoteCommand(selectedInput, reference);
             }
         });
 
@@ -332,8 +356,9 @@ export class BrightScriptCommands {
         });
 
         this.registerCommand('clearCurrentDeviceList', async () => {
-            this.deviceManager.clearCurrentDeviceList();
-            await util.showTimedNotification('Clearing device list');
+            const toatsPromise = util.showTimedNotification('Clearing device list');
+            await this.deviceManager.clearCurrentDeviceList();
+            await toatsPromise;
         });
 
         this.registerCommand('enableDeviceDiscovery', async () => {
@@ -374,24 +399,24 @@ export class BrightScriptCommands {
             }
         });
 
-        this.registerCommand('openRegistryInBrowser', async (host: string) => {
-            if (!host) {
-                host = await this.userInputManager.promptForHost();
+        this.registerCommand('openRegistryInBrowser', async (hostOrItem?: string | { key?: string }) => {
+            const { device, host } = await this.deviceTargetManager.resolveDeviceReference(hostOrItem);
+            const deviceConfig: DeviceConfig = device?.device ?? (host ? { host: host } : undefined);
+            if (!deviceConfig) {
+                return;
             }
 
-            let responseText = await util.spinAsync('Fetching app list', async () => {
-                return (await util.httpGet(`http://${host}:8060/query/apps`, { timeout: 4_000 })).body as string;
+            const apps = await util.spinAsync('Fetching app list', async () => {
+                return rokuDeploy.getApps({ device: deviceConfig });
             });
 
-            const parsed = await xml2js.parseStringPromise(responseText);
-
             //convert the items to QuickPick items
-            const items: Array<vscode.QuickPickItem & { appId?: string }> = parsed.apps.app.map((appData: any) => {
+            const items: Array<vscode.QuickPickItem & { appId?: string }> = apps.map((app) => {
                 return {
-                    label: appData._,
-                    detail: `ID: ${appData.$.id}`,
-                    description: `${appData.$.version}`,
-                    appId: `${appData.$.id}`
+                    label: app.title,
+                    detail: `ID: ${app.id}`,
+                    description: `${app.version ?? ''}`,
+                    appId: app.id
                 } as vscode.QuickPickItem;
                 //sort the items alphabetically
             }).sort(firstBy('label'));
@@ -411,31 +436,47 @@ export class BrightScriptCommands {
 
             if (selectedApp) {
                 const appId = selectedApp.appId;
-                let url = `http://${host}:8060/query/registry/${appId}`;
-                try {
-                    await vscode.env.openExternal(vscode.Uri.parse(url));
-                } catch (error) {
-                    await vscode.window.showErrorMessage(`Tried to open url but failed: ${url}`);
+                if (device?.rce) {
+                    //a cloud emulator device has no browser-reachable ECP url; fetch the raw
+                    //registry response and show it in an editor instead
+                    const result = await util.spinAsync('Fetching registry', async () => {
+                        return rokuDeploy.sendEcpRequest({ device: device.device, route: `query/registry/${appId}` });
+                    });
+                    const document = await vscode.workspace.openTextDocument({
+                        language: 'xml',
+                        content: result.body || `<!-- empty registry response (status ${result.status}) -->`
+                    });
+                    await vscode.window.showTextDocument(document, { preview: false });
+                } else {
+                    let url = `http://${host}:8060/query/registry/${appId}`;
+                    try {
+                        await vscode.env.openExternal(vscode.Uri.parse(url));
+                    } catch (error) {
+                        await vscode.window.showErrorMessage(`Tried to open url but failed: ${url}`);
+                    }
                 }
             }
         });
 
         this.registerCommand('setActiveDevice', async (deviceOrItem: string | { key: string }) => {
-            let ip: string;
-            if (typeof deviceOrItem === 'object' && deviceOrItem?.key) {
-                ip = this.deviceManager.getDevice(deviceOrItem.key)?.ip;
-            } else if (typeof deviceOrItem === 'string') {
-                ip = deviceOrItem;
-            }
-            if (!ip) {
-                ip = await this.userInputManager.promptForHost();
-            }
-            if (!ip) {
+            const { device, host: ip } = await this.deviceTargetManager.resolveDeviceReference(deviceOrItem);
+            if (!device && !ip) {
                 throw new Error('Tried to set active device but failed.');
-            } else {
-                await this.context.workspaceState.update('remoteHost', ip);
-                await vscode.window.showInformationMessage(`BrightScript Language extension active device set to: ${ip}`);
             }
+
+            //track the device by its DeviceManager key, falling back to a synthesized ip-based key
+            //when the device manager doesn't know about this ip yet (a brand-new manual/typed
+            //entry). Setting the active device also re-points the remote-control target (the fluid
+            //key that otherwise follows sideloads and remote picker picks) - but never the other
+            //way around: only this command writes activeDeviceKey
+            const activeDeviceKey = device?.key ?? `i:${ip}`;
+            await this.context.workspaceState.update('activeDeviceKey', activeDeviceKey);
+            await this.context.workspaceState.update('remoteControlDeviceKey', activeDeviceKey);
+            //mirrored into a vscode context so the Devices view indicator re-renders and menus can gate on it
+            await vscodeContextManager.set('activeDeviceKey', activeDeviceKey);
+
+            const label = device ? this.deviceManager.getDeviceDisplayName(device, true) : ip;
+            await util.showTimedNotification(`'${label}' set as active device`);
         });
 
         this.registerCommand('editDeviceInUserSettings', async (deviceOrItem: { key: string }) => {
@@ -456,7 +497,7 @@ export class BrightScriptCommands {
             }
 
             const config = vscode.workspace.getConfiguration('brightscript');
-            const inspection = config.inspect<Array<{ host: string; name?: string; serialNumber?: string }>>('devices');
+            const inspection = config.inspect<ConfiguredDevice[]>('devices');
             const userDevices = inspection?.globalValue || [];
 
             if (userDevices.some(d => d.host === device.ip || (device.serialNumber && d.serialNumber === device.serialNumber))) {
@@ -464,9 +505,18 @@ export class BrightScriptCommands {
                 return;
             }
 
+            // Copy any cred-store-cached password into the settings entry so the device
+            // is portable across machines via Settings Sync. The cred store keeps its own
+            // copy — it's a running cache of validated passwords that gets refreshed on
+            // each successful password validation.
+            const storedPassword = device.serialNumber
+                ? await this.credentialStore.getPassword(device.serialNumber)
+                : undefined;
+
             const newDevice = {
                 host: device.ip,
-                ...(device.serialNumber && { serialNumber: device.serialNumber })
+                ...(device.serialNumber && { serialNumber: device.serialNumber }),
+                ...(storedPassword && { password: storedPassword })
             };
             userDevices.push(newDevice);
 
@@ -483,17 +533,22 @@ export class BrightScriptCommands {
             }
 
             const config = vscode.workspace.getConfiguration('brightscript');
-            const inspection = config.inspect<Array<{ host: string; name?: string; serialNumber?: string }>>('devices');
+            const inspection = config.inspect<ConfiguredDevice[]>('devices');
             const workspaceDevices = inspection?.workspaceValue || [];
 
-            if (workspaceDevices.some(d => d.host === device.ip || (device.serialNumber && d.serialNumber === device.serialNumber))) {
+            if (workspaceDevices.some(d => (device.serialNumber && d.serialNumber === device.serialNumber))) {
                 void vscode.window.showInformationMessage('Device is already in your workspace settings.');
                 return;
             }
 
+            const storedPassword = device.serialNumber
+                ? await this.credentialStore.getPassword(device.serialNumber)
+                : undefined;
+
             const newDevice = {
                 host: device.ip,
-                ...(device.serialNumber && { serialNumber: device.serialNumber })
+                ...(device.serialNumber && { serialNumber: device.serialNumber }),
+                ...(storedPassword && { password: storedPassword })
             };
             workspaceDevices.push(newDevice);
 
@@ -502,30 +557,70 @@ export class BrightScriptCommands {
             void vscode.window.showInformationMessage(`Added "${displayName}" to workspace settings.`);
         });
 
-        this.registerCommand('setDevicePassword', async (deviceIp: string) => {
-            if (!deviceIp) {
-                throw new Error('Device IP is required to set password.');
+        this.registerCommand('clearDefaultDevicePassword', async () => {
+            await vscode.workspace.getConfiguration('brightscript').update('defaultDevicePassword', undefined, vscode.ConfigurationTarget.Global);
+            await util.showTimedNotification('Default device password cleared.');
+        });
+
+        this.registerCommand('setDefaultDevicePassword', async () => {
+            const currentValue = vscode.workspace.getConfiguration('brightscript').get<string>('defaultDevicePassword') ?? '';
+
+            const password = await vscode.window.showInputBox({
+                placeHolder: 'Enter the default developer password (applied to devices without their own password)',
+                password: true,
+                value: currentValue,
+                prompt: 'Set default device password'
+            });
+
+            if (password === undefined) {
+                return;
             }
+
+            //this value is only supported at the global level, so just always write it there
+            await vscode.workspace.getConfiguration('brightscript').update('defaultDevicePassword', password, vscode.ConfigurationTarget.Global);
+        });
+
+        this.registerCommand('setDevicePassword', async (serialNumber: string) => {
+            if (!serialNumber) {
+                throw new Error('Device serial number is required to set password.');
+            }
+
+            const device = this.deviceManager.getDevice({ serialNumber: serialNumber });
+            const displayName = device?.deviceInfo?.['user-device-name'] || device?.deviceInfo?.['default-device-name'] || device?.ip || serialNumber;
 
             const password = await vscode.window.showInputBox({
                 placeHolder: 'Enter the developer account password for this device',
                 password: true,
-                prompt: `Set password for device: ${deviceIp}`
+                prompt: `Set password for device: ${displayName}`,
+                // Roku's own webserver UI enforces the same 4-character minimum.
+                validateInput: (value) => {
+                    return value.length < 4 ? 'Password must be at least 4 characters' : undefined;
+                }
             });
 
             if (password !== undefined) {
-                await this.setDevicePassword(deviceIp, password);
-                if (password) {
-                    await vscode.window.showInformationMessage(`Password set for device: ${deviceIp}`);
-                } else {
-                    await vscode.window.showInformationMessage(`Password cleared for device: ${deviceIp}`);
-                }
+                await this.setDevicePassword(serialNumber, password);
+                await vscode.window.showInformationMessage(`Password set for device: ${displayName}`);
             }
         });
 
+        this.registerCommand('clearDevicePassword', async (serialNumber: string) => {
+            if (!serialNumber) {
+                throw new Error('Device serial number is required to clear password.');
+            }
+
+            const device = this.deviceManager.getDevice({ serialNumber: serialNumber });
+            const displayName = device?.deviceInfo?.['user-device-name'] || device?.deviceInfo?.['default-device-name'] || device?.ip || serialNumber;
+
+            await this.setDevicePassword(serialNumber, '');
+            await vscode.window.showInformationMessage(`Password cleared for device: ${displayName}`);
+        });
+
         this.registerCommand('clearActiveDevice', async () => {
-            await this.context.workspaceState.update('remoteHost', '');
-            await vscode.window.showInformationMessage('BrightScript Language extension active device cleared');
+            await this.context.workspaceState.update('activeDeviceKey', '');
+            await this.context.workspaceState.update('remoteControlDeviceKey', '');
+            await vscodeContextManager.set('activeDeviceKey', '');
+            await util.showTimedNotification('Active device cleared');
         });
 
         this.registerCommand('showReleaseNotes', () => {
@@ -654,63 +749,192 @@ export class BrightScriptCommands {
         return xmlDoc.positionAt(valueOffset);
     }
 
-    public async sendRemoteCommand(key: string, host?: string, literalCharacter = false) {
+    public async restartDevApplication() {
+        const device = await this.resolveActiveDeviceConfig();
+        if (!device) {
+            return;
+        }
+        //a label for user-facing messages below - the device's host for a LAN device, or a generic
+        //label for a cloud device (which has no host, and whose rceToken must never be printed)
+        const deviceLabel = isLocalDeviceConfig(device) ? device.host : 'the active device';
+
+        await util.spinAsync('Restarting dev app', async () => {
+            const apps = await rokuDeploy.getApps({ device: device });
+            const hasDev = apps.some(app => app.id === 'dev');
+            if (!hasDev) {
+                await vscode.window.showErrorMessage(`No dev channel sideloaded on ${deviceLabel}. Sideload your project before restarting.`);
+                return;
+            }
+
+            // `force` maps to `/true` on a LAN device, forcing a full terminate even if the channel is
+            // suspended in the background via Instant Resume (ignored for a cloud emulator device).
+            // Harmless if dev isn't running - the device just returns FAILED in the body.
+            await rokuDeploy.exitApp({ device: device, appId: 'dev', force: true });
+
+            try {
+                await rokuDeploy.launchApp({ device: device, appId: 'dev' });
+            } catch (e) {
+                await vscode.window.showErrorMessage(`Failed to launch dev channel on ${deviceLabel}: ${(e as Error).message}`);
+                return;
+            }
+
+            // give a little bit of time to let the app boot up before checking its status
+            await util.sleep(1000);
+            const activeApp = await rokuDeploy.getActiveApp({ device: device });
+            if (activeApp.id === 'dev') {
+                void util.showTimedNotification('Dev app restarted', 2000);
+            } else {
+                await vscode.window.showWarningMessage(`Sent the dev launch command, but the foreground app is "${activeApp.id ?? 'unknown'}". The dev app may still be loading.`);
+            }
+        });
+    }
+
+    /**
+     * Restart a Roku device (LAN or Roku Cloud Emulator). When the target is omitted (e.g. invoked
+     * from the command palette) a device picker is shown. Resolves and validates the developer
+     * password the same way a debug launch does before issuing the reboot.
+     */
+    public async restartDevice(reference?: string | { key?: string }): Promise<void> {
+        const target = await this.deviceTargetManager.resolveTargetDevice(reference);
+        if (!target) {
+            return;
+        }
+
+        const confirm = await vscode.window.showWarningMessage(
+            `Restart Device?`,
+            {
+                detail: `Any running apps or processes will be terminated.\n\n${target.label}`,
+                modal: true
+            },
+            'Restart'
+        );
+        if (confirm !== 'Restart') {
+            return;
+        }
+
+        const password = await this.deviceTargetManager.resolveValidatedPassword(target.device, target.serialNumber, target.label);
+        if (password === undefined) {
+            return;
+        }
+
+        try {
+            await vscode.window.withProgress({
+                location: vscode.ProgressLocation.Notification,
+                title: `Requesting restarting ${target.label}`
+            }, () => rokuDeploy.rebootDevice({ device: target.device, password: password, timeout: 10000 }));
+        } catch (e) {
+            void vscode.window.showErrorMessage(`Failed to restart device: ${e.message}`);
+        }
+    }
+
+    /**
+     * Ask a Roku device (LAN or Roku Cloud Emulator) to check for and install any available
+     * software updates. Target and password are resolved the same way as `restartDevice`.
+     */
+    public async checkForUpdates(reference?: string | { key?: string }): Promise<void> {
+        const target = await this.deviceTargetManager.resolveTargetDevice(reference);
+        if (!target) {
+            return;
+        }
+
+        const confirm = await vscode.window.showInformationMessage(
+            `Check for Updates?`,
+            {
+                detail: `Device will check for app and Roku OS updates.\n\nAny running apps or processes will be terminated.\n\n${target.label}`,
+                modal: true
+            },
+            `Check for Updates`
+        );
+        if (confirm !== 'Check for Updates') {
+            return;
+        }
+
+        const password = await this.deviceTargetManager.resolveValidatedPassword(target.device, target.serialNumber, target.label);
+        if (password === undefined) {
+            return;
+        }
+
+        try {
+            await vscode.window.withProgress({
+                location: vscode.ProgressLocation.Notification,
+                title: `Checking for updates: ${target.label}`
+            }, () => rokuDeploy.checkForUpdate({ device: target.device, password: password, timeout: 10000 }));
+        } catch (e) {
+            void vscode.window.showErrorMessage(`Failed to check for updates: ${e.message}`);
+        }
+    }
+
+    public async sendRemoteCommand(key: string, target?: string | DeviceConfig | { key?: string }, literalCharacter = false) {
         for (const notifier of this.keypressNotifiers) {
             notifier(key, literalCharacter);
         }
 
         if (literalCharacter) {
-            key = 'Lit_' + encodeURIComponent(key);
+            key = 'Lit_' + key;
         }
 
-        // do we have a temporary override?
-        if (!host) {
-            // Get the long lived host ip
-            await this.getRemoteHost();
-            host = this.host;
-        }
-
-        if (host) {
-            let clickUrl = `http://${host}:8060/keypress/${key}`;
-            console.log(`send ${clickUrl}`);
-            return new Promise((resolve, reject) => {
-                request.post(clickUrl, (err, response) => {
-                    if (err) {
-                        return reject(err);
-                    }
-                    return resolve(response);
-                });
-            });
+        const device = await this.resolveActiveDeviceConfig(target);
+        if (device) {
+            logger.log('sending keypress', key);
+            //keyPress enforces the canonical RemoteKeyText names at the type level, but this sends
+            //dynamic keys - command-supplied names and `Lit_`-prefixed literal characters - so cast
+            //rather than narrow what we can send
+            return rokuDeploy.keyPress({ device: device, key: key as RemoteKeyText });
         }
     }
 
-    public async getRemoteHost(showPrompt = true) {
-        this.host = await this.context.workspaceState.get('remoteHost');
-        if (!this.host) {
-            let config = util.getConfiguration('brightscript.remoteControl');
-            this.host = config.get('host');
-            // eslint-disable-next-line no-template-curly-in-string
-            if ((!this.host || this.host === '${promptForHost}') && showPrompt) {
-                this.host = await vscode.window.showInputBox({
-                    placeHolder: 'The IP address of your Roku device',
-                    value: ''
-                });
-            }
+    /**
+     * Resolve the device a hand-rolled ECP command should target, as a roku-deploy `DeviceConfig`.
+     *
+     * Mirrors `getRemoteHost`'s fallback order, but resolves to a device config so a Roku Cloud
+     * Emulator device can flow through as well as a LAN device (`getRemoteHost` only ever resolves a
+     * LAN ip):
+     * - An explicit target wins outright: a host string, an already-resolved device config, or a
+     *   Devices view tree element (`{key}`, resolved through the device manager; an unknown key
+     *   falls through to the active device below).
+     * - Otherwise the remote-control device (`remoteControlDeviceKey` in workspace state - the fluid
+     *   target that follows the last sideload, the last remote pick, and Set as Active Device) is
+     *   resolved through the device manager and its precomputed `.device` config is returned as-is
+     *   - LAN or cloud, untouched.
+     * - Otherwise the `brightscript.remoteControl.host` setting, which by definition maps to a
+     *   local device (a `${promptForHost}` placeholder there means "ask", not a host).
+     * - Otherwise the shared device picker; the pick becomes the new remote-control device (LAN
+     *   and cloud alike), so the next command targets it without re-prompting. The pick never
+     *   touches `activeDeviceKey` - only Set as Active Device writes that.
+     */
+    private async resolveActiveDeviceConfig(target?: string | DeviceConfig | { key?: string }): Promise<DeviceConfig | undefined> {
+        if (typeof target === 'string') {
+            return { host: target };
         }
-        if (!this.host) {
-            throw new Error('Can\'t send command: host is required.');
-        } else {
-            await this.context.workspaceState.update('remoteHost', this.host);
+        if (target && 'key' in target) {
+            target = target.key ? this.deviceManager.getDevice(target.key)?.device : undefined;
         }
-        if (this.host) {
-            //try resolving the hostname. (sometimes it fails for no reason, so just ignore the crash if it does)
-            try {
-                this.host = await rokuDebugUtil.dnsLookup(this.host);
-            } catch (e) {
-                console.error('Error doing dns lookup for host ', this.host, e);
-            }
+        if (target) {
+            return target as DeviceConfig;
         }
-        return this.host;
+
+        const remoteControlDeviceKey = this.context.workspaceState.get<string>('remoteControlDeviceKey');
+        const remoteDevice = remoteControlDeviceKey ? this.deviceManager.getDevice(remoteControlDeviceKey) : undefined;
+        if (remoteDevice) {
+            return remoteDevice.device;
+        }
+
+        const configuredHost = placeholderToUndefined(util.getConfiguration('brightscript.remoteControl').get<string>('host'));
+        if (configuredHost) {
+            return { host: configuredHost };
+        }
+
+        const picked = await this.userInputManager.promptForHost();
+        if (!picked?.device && !picked?.host) {
+            return undefined;
+        }
+        //remember the pick so the next command targets it without re-prompting
+        const pickedDevice = picked.device ? this.deviceManager.getDeviceByDeviceConfig(picked.device) : undefined;
+        const pickedKey = pickedDevice?.key ?? (picked.host ? `i:${picked.host}` : undefined);
+        if (pickedKey) {
+            await this.context.workspaceState.update('remoteControlDeviceKey', pickedKey);
+        }
+        return picked.device ?? { host: picked.host };
     }
 
     public async getRemotePassword(showPrompt = true) {
@@ -752,48 +976,124 @@ export class BrightScriptCommands {
     }
 
     /**
-     * Store a password for a specific device
-     * @param deviceIp The IP address of the device
-     * @param password The password to store for this device
+     * Store a password for a specific device, keyed by serial number.
+     * An empty password clears the stored entry.
+     *
+     * Writes the password to every `brightscript.devices[]` settings entry that
+     * matches the SN (user/workspace/workspace-folder scopes) and also keeps the
+     * cred store updated. The cred store acts as a running cache of passwords —
+     * kept fresh alongside settings here, and refreshed on each successful
+     * password validation elsewhere.
      */
-    public async setDevicePassword(deviceIp: string, password: string) {
-        const devicePasswords = await this.getDevicePasswordsFromStorage();
-        devicePasswords[deviceIp] = password;
-        await this.context.workspaceState.update('devicePasswords', devicePasswords);
+    public async setDevicePassword(serialNumber: string, password: string) {
+        await this.writeDevicePasswordToSettings(serialNumber, password);
+        if (password) {
+            await this.credentialStore.setPassword(serialNumber, password);
+        } else {
+            await this.credentialStore.clearPassword(serialNumber);
+        }
     }
 
     /**
-     * Get the password for a specific device
-     * @param deviceIp The IP address of the device
-     * @returns The password for the device, or undefined if not set
+     * Update/clear the `password` field on any `brightscript.devices[]` entries
+     * whose `serialNumber` matches. Writes to every writable scope that contains
+     * a matching entry — user (Global), workspace, and each workspace folder.
+     * The default (package.json) scope is read-only and is never written.
+     * Empty password removes the field rather than writing an empty string.
+     * Returns true when at least one scope contained a matching entry.
      */
-    public async getDevicePassword(deviceIp: string): Promise<string | undefined> {
-        const devicePasswords = await this.getDevicePasswordsFromStorage();
-        return devicePasswords[deviceIp];
-    }
+    private async writeDevicePasswordToSettings(serialNumber: string, password: string): Promise<boolean> {
+        if (!serialNumber) {
+            return false;
+        }
 
-    /**
-     * Get the password for the currently active device
-     * @returns The password for the active device, or falls back to global password
-     */
-    public async getActiveHostPassword(): Promise<string | undefined> {
-        const activeHost = this.context.workspaceState.get<string>('remoteHost');
-        if (activeHost && typeof activeHost === 'string') {
-            const devicePassword = await this.getDevicePassword(activeHost);
-            if (devicePassword) {
-                return devicePassword;
+        const scopeHasMatch = (devices: ConfiguredDevice[] | undefined): boolean => !!devices?.some(entry => entry.serialNumber === serialNumber);
+
+        const rewriteEntries = (devices: ConfiguredDevice[]): ConfiguredDevice[] => devices.map(entry => {
+            if (entry.serialNumber !== serialNumber) {
+                return entry;
+            }
+            if (password) {
+                return { ...entry, password: password };
+            }
+            const { password: _existingPassword, ...entryWithoutPassword } = entry;
+            return entryWithoutPassword;
+        });
+
+        let found = false;
+
+        // User (Global) + workspace scopes — resource-agnostic
+        const rootConfig = vscode.workspace.getConfiguration('brightscript');
+        const rootInspection = rootConfig.inspect<ConfiguredDevice[]>('devices');
+
+        if (scopeHasMatch(rootInspection?.globalValue)) {
+            found = true;
+            await rootConfig.update('devices', rewriteEntries(rootInspection.globalValue), vscode.ConfigurationTarget.Global);
+        }
+        if (scopeHasMatch(rootInspection?.workspaceValue)) {
+            found = true;
+            await rootConfig.update('devices', rewriteEntries(rootInspection.workspaceValue), vscode.ConfigurationTarget.Workspace);
+        }
+
+        // Workspace-folder scope — one setting per folder in multi-root workspaces
+        const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
+        for (const folder of workspaceFolders) {
+            const folderConfig = vscode.workspace.getConfiguration('brightscript', folder.uri);
+            const folderInspection = folderConfig.inspect<ConfiguredDevice[]>('devices');
+            if (scopeHasMatch(folderInspection?.workspaceFolderValue)) {
+                found = true;
+                await folderConfig.update('devices', rewriteEntries(folderInspection.workspaceFolderValue), vscode.ConfigurationTarget.WorkspaceFolder);
             }
         }
-        // Fallback to global password
-        return this.getRemotePassword(false);
+
+        return found;
     }
 
     /**
-     * Get all device passwords from storage
-     * @returns Object mapping device IPs to passwords
+     * Get the stored password for a specific device by serial number.
      */
-    private async getDevicePasswordsFromStorage(): Promise<Record<string, string>> {
-        return await this.context.workspaceState.get('devicePasswords') || {};
+    public async getDevicePassword(serialNumber: string | undefined): Promise<string | undefined> {
+        return this.credentialStore.getPassword(serialNumber);
+    }
+
+    /**
+     * Return the active device (paired with its raw device-info) if one is set and passes a health
+     * check; otherwise undefined. The health check refreshes the device in the device manager, so
+     * the device-info is read back from there without an extra request.
+     *
+     * Resolves the active device by its DeviceManager key (`activeDeviceKey`), so this works for
+     * both LAN and Roku Cloud Emulator devices.
+     *
+     * For a cloud device, "healthy" means the management-api reports it running; `healthCheckDevice`
+     * already routes cloud devices through an RceFinder scan for that, so it's reused as-is. The
+     * returned `host` is always undefined for a cloud device, matching the device-picker's payload
+     * shape (see `HostWithDeviceInfo`/`UserInputManager.promptForHost`).
+     */
+    public async getHealthyActiveHost(): Promise<HostWithDeviceInfo | undefined> {
+        const activeDeviceKey = this.context.workspaceState.get<string>('activeDeviceKey');
+        const device = activeDeviceKey ? this.deviceManager.getDevice(activeDeviceKey) : undefined;
+        if (!device) {
+            return undefined;
+        }
+
+        const isHealthy = await this.deviceManager.healthCheckDevice(device, true, false);
+        if (!isHealthy) {
+            return undefined;
+        }
+
+        //the health check may have refreshed the device's state (an RceFinder scan for a cloud
+        //device, a LAN probe otherwise); re-read it so deviceInfo/rce reflect the latest data
+        const refreshed = this.deviceManager.getDevice(device.key) ?? device;
+        //deviceInfo is required on HostWithDeviceInfo, so if we couldn't read it back, report no healthy active host
+        if (!refreshed.deviceInfo) {
+            return undefined;
+        }
+        return {
+            host: refreshed.ip,
+            deviceInfo: refreshed.deviceInfo,
+            device: refreshed.device,
+            ...(refreshed.rce ? { rce: { status: refreshed.rce.status } } : {})
+        };
     }
 
     /**
@@ -847,7 +1147,115 @@ export class BrightScriptCommands {
         this.context.subscriptions.push(vscode.commands.registerCommand(commandName, callback, thisArg));
     }
 
+    /**
+     * Register the per-facet toggle commands plus the reset command backing the Devices
+     * view filter submenu. Each facet has two command variants (unchecked + ".active");
+     * the submenu picks which to render via a `when` clause on the per-facet context key.
+     * Both call the same toggle handler.
+     */
+    public registerDevicesViewCommands(devicesViewProvider: DevicesViewProvider) {
+        for (const key of DEVICE_FILTER_KEYS) {
+            const handler = () => devicesViewProvider.toggleFilter(key);
+            this.registerCommand(`devicesView.toggleFilter.${key}`, handler);
+            this.registerCommand(`devicesView.toggleFilter.${key}.active`, handler);
+        }
+        this.registerCommand('devicesView.resetFilters', () => devicesViewProvider.resetFilters());
+        // These also appear in the command palette, where there's no tree element; resolving
+        // a missing/unknown key to undefined lets `restartDevice`/`checkForUpdates` fall back
+        // to the active device or device picker.
+        this.registerCommand('devicesView.restartDevice', (element?: { key?: string }) => {
+            return this.restartDevice(element);
+        });
+        this.registerCommand('devicesView.checkAndInstallUpdates', (element?: { key?: string }) => {
+            return this.checkForUpdates(element);
+        });
+
+        this.registerDeviceContextMenuCommands();
+    }
+
+    /**
+     * Register the commands behind the right-click context menu on a device in the Devices view.
+     * Each receives the clicked tree element and resolves it into the argument shape its
+     * underlying command expects. These are hidden from the command palette (they only make
+     * sense with a tree element), which also lets their titles carry the emoji icons shown
+     * in the context menu.
+     */
+    private registerDeviceContextMenuCommands() {
+        const getDevice = (element?: { key?: string }) => {
+            return element?.key ? this.deviceManager.getDevice(element.key) : undefined;
+        };
+
+        this.registerCommand('devicesView.deviceMenu.setActiveDevice', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.setActiveDevice', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.clearActiveDevice', () => {
+            return vscode.commands.executeCommand('extension.brightscript.clearActiveDevice');
+        });
+        this.registerCommand('devicesView.deviceMenu.captureScreenshot', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.captureScreenshot', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.switchTvInput', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.changeTvInput', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.watchDevice', (element?: { key?: string }) => {
+            const device = getDevice(element);
+            if (!device?.rce) {
+                return vscode.window.showErrorMessage('Watching a video stream is only available for cloud emulator devices');
+            }
+            return vscode.commands.executeCommand('extension.brightscript.rce.watchDeviceInEditor', device.rce.id, this.deviceManager.getDeviceDisplayName(device));
+        });
+        this.registerCommand('devicesView.deviceMenu.refreshDevice', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.refreshDevice', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.restartDevice', (element?: { key?: string }) => {
+            return this.restartDevice(element);
+        });
+        this.registerCommand('devicesView.deviceMenu.checkAndInstallUpdates', (element?: { key?: string }) => {
+            return this.checkForUpdates(element);
+        });
+        this.registerCommand('devicesView.deviceMenu.openWebPortal', (element?: { key?: string }) => {
+            const device = getDevice(element);
+            if (!device) {
+                return vscode.window.showErrorMessage('Could not determine the address for this device');
+            }
+            return vscode.commands.executeCommand('extension.brightscript.openUrl', this.deviceManager.getWebPortalUrl(device));
+        });
+        this.registerCommand('devicesView.deviceMenu.viewRegistry', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.openRegistryInBrowser', element);
+        });
+        // Set and Change share a handler; the menu shows one or the other based on whether a password is stored
+        for (const commandName of ['devicesView.deviceMenu.setDevicePassword', 'devicesView.deviceMenu.changeDevicePassword']) {
+            this.registerCommand(commandName, (element?: { key?: string }) => {
+                return vscode.commands.executeCommand('extension.brightscript.setDevicePassword', getDevice(element)?.serialNumber);
+            });
+        }
+        this.registerCommand('devicesView.deviceMenu.clearDevicePassword', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.clearDevicePassword', getDevice(element)?.serialNumber);
+        });
+        this.registerCommand('devicesView.deviceMenu.addToUserSettings', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.addDeviceToUserSettings', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.editInUserSettings', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.editDeviceInUserSettings', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.addToWorkspaceSettings', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.addDeviceToWorkspaceSettings', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.editInWorkspaceSettings', (element?: { key?: string }) => {
+            return vscode.commands.executeCommand('extension.brightscript.editDeviceInWorkspaceSettings', element);
+        });
+    }
+
     private async sendAsciiToDevice(character: string) {
         await this.sendRemoteCommand(character, undefined, true);
     }
+}
+
+/**
+ * A `${promptForHost}`/`${activeHost}` placeholder is never a usable host - treat it as unset so
+ * placeholder values from user settings fall through to the picker instead of being dialed literally.
+ */
+function placeholderToUndefined(value: string | undefined): string | undefined {
+    // eslint-disable-next-line no-template-curly-in-string
+    return (value === '${promptForHost}' || value === '${activeHost}') ? undefined : value;
 }

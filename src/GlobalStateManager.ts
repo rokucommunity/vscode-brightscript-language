@@ -17,7 +17,8 @@ export class GlobalStateManager {
         debugProtocolPopupSnoozeValue: 'debugProtocolPopupSnoozeValue',
         lastSeenDevicesByNetwork: 'lastSeenDevicesByNetwork',
         deviceCache: 'deviceCache',
-        serialNumberByIpForNetwork: 'serialNumberByIpForNetwork'
+        serialNumberByIpForNetwork: 'serialNumberByIpForNetwork',
+        lastAliveTimestamp: 'lastAliveTimestamp'
     };
     private remoteTextHistoryLimit: number;
     private remoteTextHistoryEnabled: boolean;
@@ -194,12 +195,22 @@ export class GlobalStateManager {
 
     /**
      * Save IP→serialNumber mapping for the specified network. Called when a device is successfully resolved.
+     * Ensures uniqueness: removes any existing entry with the same serial number (device moved IPs).
+     * IP uniqueness is implicit since IP is the key.
      */
     public setSerialNumberForIp(networkId: string, ip: string, serialNumber: string): void {
         const map = this.context.globalState.get<IpToSerialNumberMap>(this.keys.serialNumberByIpForNetwork) || {};
         if (!map[networkId]) {
             map[networkId] = {};
         }
+
+        // Remove any existing entry with the same serial number (device moved IPs)
+        for (const existingIp in map[networkId]) {
+            if (map[networkId][existingIp].serialNumber === serialNumber && existingIp !== ip) {
+                delete map[networkId][existingIp];
+            }
+        }
+
         map[networkId][ip] = { serialNumber: serialNumber, timestamp: Date.now() };
         void this.context.globalState.update(this.keys.serialNumberByIpForNetwork, map);
     }
@@ -221,17 +232,20 @@ export class GlobalStateManager {
             }
         }
 
-        // Fallback: Any network
+        // Fallback: Any network, return the most recently updated IP for this serial
+        let mostRecent: { ip: string; timestamp: number } | undefined;
         for (const networkId in map) {
             const networkMap = map[networkId];
             for (const [ip, entry] of Object.entries(networkMap)) {
                 if (entry.serialNumber === serialNumber) {
-                    return ip;
+                    if (!mostRecent || entry.timestamp > mostRecent.timestamp) {
+                        mostRecent = { ip: ip, timestamp: entry.timestamp };
+                    }
                 }
             }
         }
 
-        return undefined;
+        return mostRecent?.ip;
     }
 
     /**
@@ -284,6 +298,17 @@ export class GlobalStateManager {
             }
         }
         return networks;
+    }
+
+    public getLastAliveTimestamp(key: string): number | undefined {
+        const map = this.context.globalState.get<Record<string, number>>(this.keys.lastAliveTimestamp) || {};
+        return map[key];
+    }
+
+    public setLastAliveTimestamp(key: string, timestamp: number): void {
+        const map = this.context.globalState.get<Record<string, number>>(this.keys.lastAliveTimestamp) || {};
+        map[key] = timestamp;
+        void this.context.globalState.update(this.keys.lastAliveTimestamp, map);
     }
 
     /**
