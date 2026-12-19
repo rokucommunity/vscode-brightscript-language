@@ -735,7 +735,7 @@
         },
         "end_function": {
             "name": "keyword.declaration.function.brs",
-            "match": "(?i)[ \\t]*end\\s*(sub|function)"
+            "match": "(?i)[ \\t]*(?<![\\w.])end\\s*(sub|function)\\b"
         },
         "inline_function_declaration": {
             "captures": {
@@ -792,7 +792,7 @@
             }
         },
         "interface_field": {
-            "begin": "(?i)\\s*\\b(?:(optional)[\\s\\t]+)?\\b([a-z0-9_]+)(?:[\\s\\t]*(as))?",
+            "begin": "(?i)\\s*\\b(?:(optional)[\\s\\t]+(?!as\\b))?\\b([a-z0-9_]+)(?:[\\s\\t]*(as))?",
             "beginCaptures": {
                 "1": {
                     "name": "storage.modifier.brs"
@@ -955,7 +955,7 @@
                     "name": "keyword.control.brs"
                 }
             },
-            "match": "(?i:[^\\.\\w\\\"](then|stop|run|end(?!\\s+(?:sub|function))|each|next|throw)(?!(\\s*:)|[\\d\\w_]))"
+            "match": "(?i:(?:^|[^\\.\\w\\\"])(then|stop|run|end(?!\\s+(?:sub|function)\\b)|each|next|throw)(?!(\\s*:)|[\\d\\w_]))"
         },
         "loop_keywords": {
             "match": "(?i:(?<!\\.)(continue\\s+(for|while)\\b))",
