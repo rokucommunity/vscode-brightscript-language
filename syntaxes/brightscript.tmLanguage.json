@@ -479,10 +479,11 @@
             ]
         },
         "class_declaration": {
-            "match": "(?i:(class)\\s+([a-z0-9_]+)(?:\\s+(extends)(?:\\s+([a-z0-9_]+))?)?)",
-            "captures": {
+            "name": "meta.class.brs",
+            "begin": "(?i)^[ \\t]*(class)[ \\t]+([a-z0-9_]+)(?:[ \\t]+(extends)(?:[ \\t]+([a-z0-9_.]+))?)?",
+            "beginCaptures": {
                 "1": {
-                    "name": "keyword.other.class.brs"
+                    "name": "storage.type.class.brs"
                 },
                 "2": {
                     "name": "entity.name.type.class.brs"
@@ -491,9 +492,150 @@
                     "name": "storage.modifier.brs"
                 },
                 "4": {
-                    "name": "entity.name.type.class.brs"
+                    "name": "entity.other.inherited-class.brs"
+                }
+            },
+            "end": "(?i)(?<![_[:alnum:]])(?<!\\.)\\s*(end\\s*class)\\b",
+            "endCaptures": {
+                "1": {
+                    "name": "storage.type.class.brs"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#bsdoc"
+                },
+                {
+                    "include": "#region_comment"
+                },
+                {
+                    "include": "#end_region_comment"
+                },
+                {
+                    "include": "#comment"
+                },
+                {
+                    "include": "#preprocessor_keywords"
+                },
+                {
+                    "include": "#annotation"
+                },
+                {
+                    "include": "#class_method"
+                },
+                {
+                    "include": "#class_field"
+                },
+                {
+                    "include": "#entire_language"
+                }
+            ]
+        },
+        "class_method": {
+            "comment": "A method inside a class body. The body is its own scope so that statements inside it are never mistaken for class fields",
+            "begin": "(?i)^[ \\t]*(?:(public|protected|private)[ \\t]+)?(?:(override)[ \\t]+)?(function|sub)[ \\t]+([a-z_][a-z0-9_]*)",
+            "beginCaptures": {
+                "1": {
+                    "name": "storage.modifier.brs"
+                },
+                "2": {
+                    "name": "storage.modifier.brs"
+                },
+                "3": {
+                    "name": "keyword.declaration.function.brs"
+                },
+                "4": {
+                    "name": "entity.name.function.brs"
+                }
+            },
+            "end": "(?i)[ \\t:]*(?<![\\w.])(end[ \\t]*(?:sub|function))(?!\\w)",
+            "endCaptures": {
+                "1": {
+                    "name": "keyword.declaration.function.brs"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#function_body"
+                }
+            ]
+        },
+        "class_field": {
+            "comment": "A field inside a class body: `[public|protected|private] [optional] name [as type] [= value]`. `optional` is only a modifier when followed by the field name (i.e. `optional as string` is a field named `optional`)",
+            "begin": "(?i)^[ \\t]*(?:(public|protected|private)[ \\t]+(?=[a-z_]))?(?:(optional)[ \\t]+(?=[a-z_])(?!as[ \\t]+(?!as\\b)[a-z_]))?([a-z_][a-z0-9_]*)",
+            "beginCaptures": {
+                "1": {
+                    "name": "storage.modifier.brs"
+                },
+                "2": {
+                    "name": "keyword.other.optional.brs"
+                },
+                "3": {
+                    "name": "variable.object.property.brs"
+                }
+            },
+            "end": "$",
+            "patterns": [
+                {
+                    "include": "#field_type"
+                },
+                {
+                    "include": "#comment"
+                },
+                {
+                    "include": "#function_body"
+                }
+            ]
+        },
+        "field_type": {
+            "comment": "The `as SomeType` portion of a class or interface field",
+            "match": "(?i)\\G[ \\t]*(as)\\b(?:[ \\t]+([a-z_][a-z0-9_.]*(?:\\[\\])*))?",
+            "captures": {
+                "1": {
+                    "name": "keyword.control.as.brs"
+                },
+                "2": {
+                    "patterns": [
+                        {
+                            "include": "#type_expression"
+                        }
+                    ]
                 }
             }
+        },
+        "function_body": {
+            "comment": "Everything allowed inside a function body. Inline (anonymous) functions are matched first so their `end function` does not close the parent",
+            "patterns": [
+                {
+                    "include": "#inline_function_block"
+                },
+                {
+                    "include": "#entire_language"
+                }
+            ]
+        },
+        "inline_function_block": {
+            "comment": "An inline function like `function() ... end function`, tracked as a block so nested `end function` keywords pair up correctly",
+            "begin": "(?i)(?<![\\w.])(function|sub)(?:[ \\t]+([a-z_][a-z0-9_]*))?(?=[ \\t]*\\()",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.declaration.function.brs"
+                },
+                "2": {
+                    "name": "entity.name.function.brs"
+                }
+            },
+            "end": "(?i)[ \\t:]*(?<![\\w.])(end[ \\t]*(?:sub|function))(?!\\w)",
+            "endCaptures": {
+                "1": {
+                    "name": "keyword.declaration.function.brs"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#function_body"
+                }
+            ]
         },
         "method": {
             "captures": {
@@ -714,7 +856,8 @@
                     "name": "entity.name.function.brs"
                 }
             },
-            "match": "(?i:\\b([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
+            "comment": "Keywords like `print(`, `return(` and `while(` are not function calls, unless they are members of an object (i.e. `node.print()`)",
+            "match": "(?i:\\b(?!(?<!\\.)(?:function|sub|return|print|while|elseif|else|then|to|step|in|and|or|not|mod|goto|throw|each|exit|end)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
         },
         "function_declaration": {
             "captures": {
@@ -746,7 +889,7 @@
                     "name": "keyword.declaration.function.brs"
                 }
             },
-            "match": "(?i)[^a-z0-9_\"](function|sub)\\s*\\("
+            "match": "(?i)(?<![a-z0-9_\"])(function|sub)\\s*\\("
         },
         "function_param_ish": {
             "match": "(?i:)(?<=[\\(,])[ \\t]*\\b([a-z0-9_]+)[ \\t]+(as\\b)",
@@ -761,13 +904,19 @@
         },
         "interface_declaration": {
             "name": "meta.interface.brs",
-            "begin": "(?i)^[\\s\\t]*(interface)[\\s\\t]+([a-zA-Z0-9_]+)\\b",
+            "begin": "(?i)^[\\s\\t]*(interface)[\\s\\t]+([a-zA-Z0-9_]+)\\b(?:[ \\t]+(extends)(?:[ \\t]+([a-z0-9_.]+))?)?",
             "beginCaptures": {
                 "1": {
                     "name": "storage.type.interface.brs"
                 },
                 "2": {
                     "name": "entity.name.type.interface.brs"
+                },
+                "3": {
+                    "name": "storage.modifier.brs"
+                },
+                "4": {
+                    "name": "entity.other.inherited-class.brs"
                 }
             },
             "patterns": [
@@ -778,7 +927,7 @@
                     "include": "#annotation"
                 },
                 {
-                    "include": "#interface_function"
+                    "include": "#interface_method"
                 },
                 {
                     "include": "#interface_field"
@@ -792,83 +941,104 @@
             }
         },
         "interface_field": {
-            "begin": "(?i)\\s*\\b([a-z0-9_]+)(?:[\\s\\t]*(as))?",
+            "comment": "A field inside an interface body: `[optional] name [as type]`. `optional` is only a modifier when followed by the field name (i.e. `optional as string` is a field named `optional`)",
+            "begin": "(?i)^[ \\t]*(?:(optional)[ \\t]+(?=[a-z_])(?!as[ \\t]+(?!as\\b)[a-z_]))?([a-z_][a-z0-9_]*)",
             "beginCaptures": {
                 "1": {
-                    "name": "variable.object.property.brs"
+                    "name": "keyword.other.optional.brs"
                 },
                 "2": {
-                    "name": "keyword.control.as.brs"
+                    "name": "variable.object.property.brs"
                 }
             },
             "patterns": [
                 {
-                    "include": "#type_expression"
+                    "include": "#field_type"
                 },
                 {
                     "include": "#comment"
                 }
             ],
-            "end": "\r?\n"
+            "end": "$"
         },
-        "interface_function": {
+        "interface_method": {
+            "comment": "A method signature inside an interface body: `[optional] function name(params) [as type]`",
+            "begin": "(?i)^[ \\t]*(?:(optional)[ \\t]+)?(function|sub)[ \\t]+([a-z_][a-z0-9_]*)[ \\t]*(\\()",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.other.optional.brs"
+                },
+                "2": {
+                    "name": "storage.type.function.brs"
+                },
+                "3": {
+                    "name": "entity.name.function.member.brs"
+                },
+                "4": {
+                    "name": "punctuation.definition.parameters.begin.brs"
+                }
+            },
+            "end": "(?i)(\\))(?:[ \\t]*(as)\\b(?:[ \\t]+([a-z_][a-z0-9_.]*(?:\\[\\])*))?)?|(?=$)",
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.definition.parameters.end.brs"
+                },
+                "2": {
+                    "name": "keyword.control.as.brs"
+                },
+                "3": {
+                    "patterns": [
+                        {
+                            "include": "#type_expression"
+                        }
+                    ]
+                }
+            },
             "patterns": [
                 {
-                    "include": "#interface_function_with_return_type"
-                },
-                {
-                    "include": "#interface_function_plain"
+                    "include": "#interface_method_parameter"
                 }
             ]
         },
-        "interface_function_plain": {
-            "match": "(?i:\\s*\\b(function|sub)[\\s\\t]+([a-z0-9_]+)(\\())(\\))[\\s\\t]",
-            "captures": {
-                "1": {
-                    "name": "storage.type.function.brs"
-                },
-                "2": {
-                    "name": "entity.name.function.member.brs"
-                },
-                "3": {
-                    "name": "punctuation.definition.parameters.begin.brs"
-                },
-                "4": {
-                    "name": "punctuation.definition.parameters.end.brs"
-                },
-                "5": {
-                    "name": "keyword.control.as.brs"
-                }
-            }
-        },
-        "interface_function_with_return_type": {
-            "begin": "(?i:\\s*\\b(function|sub)[\\s\\t]+([a-z0-9_]+)(\\()).*?(\\))[\\s\\t]+(as)",
-            "beginCaptures": {
-                "1": {
-                    "name": "storage.type.function.brs"
-                },
-                "2": {
-                    "name": "entity.name.function.member.brs"
-                },
-                "3": {
-                    "name": "punctuation.definition.parameters.begin.brs"
-                },
-                "4": {
-                    "name": "punctuation.definition.parameters.end.brs"
-                },
-                "5": {
-                    "name": "keyword.control.as.brs"
-                }
-            },
+        "interface_method_parameter": {
             "patterns": [
                 {
-                    "include": "#type_expression"
+                    "comment": "nested parens, such as a function call in a default value",
+                    "begin": "\\(",
+                    "end": "\\)",
+                    "patterns": [
+                        {
+                            "include": "#entire_language"
+                        }
+                    ]
                 },
                 {
-                    "include": "#comment"
+                    "match": "(?i)(?<=[(,])[ \\t]*([a-z_][a-z0-9_]*)",
+                    "captures": {
+                        "1": {
+                            "name": "variable.parameter.brs"
+                        }
+                    }
+                },
+                {
+                    "match": "(?i)\\b(as)[ \\t]+([a-z_][a-z0-9_.]*(?:\\[\\])*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.as.brs"
+                        },
+                        "2": {
+                            "patterns": [
+                                {
+                                    "include": "#type_expression"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "include": "#entire_language"
                 }
-            ],
-            "end": "\r?\n"
+            ]
         },
         "enum_declaration": {
             "name": "meta.enum.declaration.brs",
@@ -925,7 +1095,7 @@
         "type_expression": {
             "patterns": [
                 {
-                    "match": "(?i)(boolean|integer|longinteger|float|double|string)",
+                    "match": "(?i)\\b(boolean|integer|longinteger|float|double|string|object|dynamic|function|interface|void)\\b",
                     "captures": {
                         "1": {
                             "name": "storage.type.brs"
@@ -933,7 +1103,7 @@
                     }
                 },
                 {
-                    "match": "(?i)\\b([a-z0-9_]+)",
+                    "match": "(?i)\\b([a-z0-9_]+)\\b",
                     "captures": {
                         "1": {
                             "name": "support.type.brs entity.name.type.brs"

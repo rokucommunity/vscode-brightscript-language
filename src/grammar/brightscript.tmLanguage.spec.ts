@@ -1357,25 +1357,6 @@ describe('brightscript.tmlanguage.json', () => {
         `);
     });
 
-    it.skip('colorizes class fields properly', async () => {
-        //TODO the properties have the wrong scope...this should get fixed when we improve the class textmate scope flow
-        await testGrammar(`
-            class Person
-                 firstName
-                '^^^^^^^^^ entity.name.variable.local.brs
-
-                 lastName as string
-                '            ^^^^^^ support.type.primitive.brs
-                '         ^^ keyword.control.as.brs
-                '^^^^^^^^ entity.name.variable.local.brs
-
-                 age as integer
-                '    ^^ keyword.control.as.brs
-                '^^^ entity.name.variable.local.brs
-            end class
-        `);
-    });
-
     it('colorizes class_roku_builtin correctly', async () => {
         async function testRokuClass(className: string) {
             return testGrammar(`
@@ -1689,6 +1670,1380 @@ describe('brightscript.tmlanguage.json', () => {
         await testRokuClass('true roAudioMetadata\\b');
         await testRokuClass('  roAudioMetadata   ');
 
+    });
+
+    describe('classes', () => {
+        it('colors the class declaration and end class', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors a class that extends another class', async () => {
+            await testGrammar(`
+                 class Person extends Human
+                '                     ^^^^^ entity.other.inherited-class.brs
+                '             ^^^^^^^ storage.modifier.brs
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors a class that extends a namespaced class', async () => {
+            await testGrammar(`
+                 class Person extends alpha.beta.Human
+                '                     ^^^^^^^^^^^^^^^^ entity.other.inherited-class.brs
+                '             ^^^^^^^ storage.modifier.brs
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors fields with access modifiers', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     public name as string
+                '                   ^^^^^^ storage.type.brs
+                '                ^^ keyword.control.as.brs
+                '           ^^^^ variable.object.property.brs
+                '    ^^^^^^ storage.modifier.brs
+                     protected age as integer
+                '                     ^^^^^^^ storage.type.brs
+                '                  ^^ keyword.control.as.brs
+                '              ^^^ variable.object.property.brs
+                '    ^^^^^^^^^ storage.modifier.brs
+                     private isAlive = true
+                '                      ^^^^ constant.language.boolean.true.brs
+                '                    ^ keyword.operator.brs
+                '            ^^^^^^^ variable.object.property.brs
+                '    ^^^^^^^ storage.modifier.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors fields without access modifiers', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     firstName
+                '    ^^^^^^^^^ variable.object.property.brs
+                     lastName as string
+                '                ^^^^^^ storage.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                     age as integer = 1
+                '                     ^ constant.numeric.brs
+                '                   ^ keyword.operator.brs
+                '           ^^^^^^^ storage.type.brs
+                '        ^^ keyword.control.as.brs
+                '    ^^^ variable.object.property.brs
+                     nickname = "bob"
+                '               ^^^^^ string.quoted.double.brs
+                '             ^ keyword.operator.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors field types', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     a as boolean
+                '         ^^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     b as integer
+                '         ^^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     c as longinteger
+                '         ^^^^^^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     d as float
+                '         ^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     e as double
+                '         ^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     f as string
+                '         ^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     g as object
+                '         ^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     h as dynamic
+                '         ^^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     i as function
+                '         ^^^^^^^^ storage.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     j as roAssociativeArray
+                '         ^^^^^^^^^^^^^^^^^^ support.type.brs entity.name.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     k as alpha.beta.Human
+                '                    ^^^^^ support.type.brs entity.name.type.brs
+                '               ^^^^ support.type.brs entity.name.type.brs
+                '         ^^^^^ support.type.brs entity.name.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                     l as Human[]
+                '         ^^^^^ support.type.brs entity.name.type.brs
+                '      ^^ keyword.control.as.brs
+                '    ^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors the optional keyword on fields', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     optional name
+                '             ^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     optional name as string
+                '                     ^^^^^^ storage.type.brs
+                '                  ^^ keyword.control.as.brs
+                '             ^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     public optional name as string
+                '                            ^^^^^^ storage.type.brs
+                '                         ^^ keyword.control.as.brs
+                '                    ^^^^ variable.object.property.brs
+                '           ^^^^^^^^ keyword.other.optional.brs
+                '    ^^^^^^ storage.modifier.brs
+                     private optional name = "bob"
+                '                            ^^^^^ string.quoted.double.brs
+                '                          ^ keyword.operator.brs
+                '                     ^^^^ variable.object.property.brs
+                '            ^^^^^^^^ keyword.other.optional.brs
+                '    ^^^^^^^ storage.modifier.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors a field named optional', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     optional
+                '    ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                     optional as string
+                '                ^^^^^^ storage.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                     optional = true
+                '               ^^^^ constant.language.boolean.true.brs
+                '             ^ keyword.operator.brs
+                '    ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                     public optional as string
+                '                       ^^^^^^ storage.type.brs
+                '                    ^^ keyword.control.as.brs
+                '           ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                '    ^^^^^^ storage.modifier.brs
+                     optional optional as string
+                '                         ^^^^^^ storage.type.brs
+                '                      ^^ keyword.control.as.brs
+                '             ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                '    ^^^^^^^^ keyword.other.optional.brs - variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors comments after fields', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     name as string ' the name
+                '                   ^^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                     age = 1 ' the age
+                '            ^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '          ^ constant.numeric.brs
+                '        ^ keyword.operator.brs
+                '    ^^^ variable.object.property.brs
+                     optional nickname ' the nickname
+                '                      ^^^^^^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '             ^^^^^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors field initializers', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     items = [1, "two", true, invalid]
+                '                             ^^^^^^^ constant.language.null.brs
+                '                       ^^^^ constant.language.boolean.true.brs
+                '                ^^^^^ string.quoted.double.brs
+                '             ^ constant.numeric.brs
+                '          ^ keyword.operator.brs
+                '    ^^^^^ variable.object.property.brs
+                     lookup = { key: "value", "other": 2 }
+                '                                      ^ constant.numeric.brs
+                '                             ^^^^^^^ string.quoted.double.brs
+                '                    ^^^^^^^ string.quoted.double.brs
+                '               ^^^ entity.name.variable.local.brs
+                '           ^ keyword.operator.brs
+                '    ^^^^^^ variable.object.property.brs
+                     score = 1.5 + m.base
+                '                    ^^^^ variable.other.object.property.brs
+                '                  ^ keyword.other.this.brs
+                '                ^ keyword.operator.brs
+                '            ^^^ constant.numeric.brs
+                '          ^ keyword.operator.brs
+                '    ^^^^^ variable.object.property.brs
+                     node = createObject("roSGNode", "Node")
+                '                                    ^^^^^^ string.quoted.double.brs
+                '                                 ^ string.quoted.double.brs
+                '                         ^^^^^^^^ string.quoted.double.brs support.class.brs
+                '                        ^ string.quoted.double.brs
+                '           ^^^^^^^^^^^^ entity.name.function.brs
+                '         ^ keyword.operator.brs
+                '    ^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors methods', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     sub new()
+                '        ^^^ entity.name.function.brs
+                '    ^^^ keyword.declaration.function.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     function getName() as string
+                '                          ^^^^^^ storage.type.brs
+                '                       ^^ keyword.control.brs
+                '             ^^^^^^^ entity.name.function.brs
+                '    ^^^^^^^^ keyword.declaration.function.brs
+                         return m.name
+                '                 ^^^^ variable.other.object.property.brs
+                '               ^ keyword.other.this.brs
+                '        ^^^^^^ keyword.control.flow.return.brs
+                     end function
+                '    ^^^^^^^^^^^^ keyword.declaration.function.brs
+                     public sub speak(words as string)
+                '                              ^^^^^^ storage.type.brs
+                '                           ^^ keyword.control.as.brs
+                '                     ^^^^^ variable.parameter.brs
+                '               ^^^^^ entity.name.function.brs
+                '           ^^^ keyword.declaration.function.brs
+                '    ^^^^^^ storage.modifier.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     protected function think()
+                '                       ^^^^^ entity.name.function.brs
+                '              ^^^^^^^^ keyword.declaration.function.brs
+                '    ^^^^^^^^^ storage.modifier.brs
+                     end function
+                '    ^^^^^^^^^^^^ keyword.declaration.function.brs
+                     private sub sleep()
+                '                ^^^^^ entity.name.function.brs
+                '            ^^^ keyword.declaration.function.brs
+                '    ^^^^^^^ storage.modifier.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     override sub walk()
+                '                 ^^^^ entity.name.function.brs
+                '             ^^^ keyword.declaration.function.brs
+                '    ^^^^^^^^ storage.modifier.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     public override function run() as boolean
+                '                                      ^^^^^^^ storage.type.brs
+                '                                   ^^ keyword.control.brs
+                '                             ^^^ entity.name.function.brs
+                '                    ^^^^^^^^ keyword.declaration.function.brs
+                '           ^^^^^^^^ storage.modifier.brs
+                '    ^^^^^^ storage.modifier.brs
+                     end function
+                '    ^^^^^^^^^^^^ keyword.declaration.function.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('does not color statements inside methods as fields', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     sub new(name as string)
+                '                    ^^^^^^ storage.type.brs
+                '                 ^^ keyword.control.as.brs
+                '            ^^^^ variable.parameter.brs
+                '        ^^^ entity.name.function.brs
+                '    ^^^ keyword.declaration.function.brs
+                         m.name = name
+                '                 ^^^^ entity.name.variable.local.brs
+                '               ^ keyword.operator.brs
+                '          ^^^^ variable.other.object.property.brs
+                '        ^ keyword.other.this.brs
+                         optional = true
+                '                   ^^^^ constant.language.boolean.true.brs
+                '                 ^ keyword.operator.brs
+                '        ^^^^^^^^ entity.name.variable.local.brs - keyword.other.optional.brs variable.object.property.brs
+                         public = 2
+                '                 ^ constant.numeric.brs
+                '               ^ keyword.operator.brs
+                '        ^^^^^^ entity.name.variable.local.brs - storage.modifier.brs variable.object.property.brs
+                         count = 1
+                '                ^ constant.numeric.brs
+                '              ^ keyword.operator.brs
+                '        ^^^^^ entity.name.variable.local.brs - variable.object.property.brs
+                         print count
+                '              ^^^^^ entity.name.variable.local.brs
+                '        ^^^^^ keyword.control.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     age as integer
+                '           ^^^^^^^ storage.type.brs
+                '        ^^ keyword.control.as.brs
+                '    ^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors fields whose initializer is a multi-line function', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     optional getLabel as function = function(value = 1 as integer) as string
+                '                                                                      ^^^^^^ storage.type.brs
+                '                                                                   ^^ keyword.control.brs
+                '                                                          ^^^^^^^ storage.type.brs
+                '                                                       ^^ keyword.control.brs
+                '                                                     ^ constant.numeric.brs
+                '                                                   ^ keyword.operator.brs
+                '                                             ^^^^^ entity.name.variable.local.brs
+                '                                    ^^^^^^^^ keyword.declaration.function.brs
+                '                                  ^ keyword.operator.brs
+                '                         ^^^^^^^^ storage.type.brs
+                '                      ^^ keyword.control.as.brs
+                '             ^^^^^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                         label = "abc"
+                '                ^^^^^ string.quoted.double.brs
+                '              ^ keyword.operator.brs
+                '        ^^^^^ entity.name.variable.local.brs
+                         count = 12
+                '                ^^ constant.numeric.brs
+                '              ^ keyword.operator.brs
+                '        ^^^^^ entity.name.variable.local.brs
+                         return label
+                '               ^^^^^ entity.name.variable.local.brs
+                '        ^^^^^^ keyword.control.flow.return.brs
+                     end function
+                '    ^^^^^^^^^^^^ keyword.declaration.function.brs
+                     afterField as integer
+                '                  ^^^^^^^ storage.type.brs
+                '               ^^ keyword.control.as.brs
+                '    ^^^^^^^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('handles nested inline functions inside field initializers', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     callback = function()
+                '               ^^^^^^^^ keyword.declaration.function.brs
+                '             ^ keyword.operator.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                         inner = sub()
+                '                ^^^ keyword.declaration.function.brs
+                '              ^ keyword.operator.brs
+                '        ^^^^^ entity.name.variable.local.brs
+                             value = 1
+                '                    ^ constant.numeric.brs
+                '                  ^ keyword.operator.brs
+                '            ^^^^^ entity.name.variable.local.brs
+                         end sub
+                '        ^^^^^^^ keyword.declaration.function.brs
+                         aa = { onDone: sub(): end sub }
+                '                              ^^^^^^^ keyword.declaration.function.brs
+                '                       ^^^ keyword.declaration.function.brs
+                '               ^^^^^^ entity.name.variable.local.brs
+                '           ^ keyword.operator.brs
+                '        ^^ entity.name.variable.local.brs
+                     end function
+                '    ^^^^^^^^^^^^ keyword.declaration.function.brs
+                     afterField as integer
+                '                  ^^^^^^^ storage.type.brs
+                '               ^^ keyword.control.as.brs
+                '    ^^^^^^^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('handles inline functions inside methods', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     sub new()
+                '        ^^^ entity.name.function.brs
+                '    ^^^ keyword.declaration.function.brs
+                         m.callback = function()
+                '                     ^^^^^^^^ keyword.declaration.function.brs
+                '                   ^ keyword.operator.brs
+                '          ^^^^^^^^ variable.other.object.property.brs
+                '        ^ keyword.other.this.brs
+                             value = 1
+                '                    ^ constant.numeric.brs
+                '                  ^ keyword.operator.brs
+                '            ^^^^^ entity.name.variable.local.brs
+                         end function
+                '        ^^^^^^^^^^^^ keyword.declaration.function.brs
+                         m.other = sub(): print "hi": end sub
+                '                                     ^^^^^^^ keyword.declaration.function.brs
+                '                               ^^^^ string.quoted.double.brs
+                '                         ^^^^^ keyword.control.brs
+                '                  ^^^ keyword.declaration.function.brs
+                '                ^ keyword.operator.brs
+                '          ^^^^^ variable.other.object.property.brs
+                '        ^ keyword.other.this.brs
+                         value = 2
+                '                ^ constant.numeric.brs
+                '              ^ keyword.operator.brs
+                '        ^^^^^ entity.name.variable.local.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                     afterField as integer
+                '                  ^^^^^^^ storage.type.brs
+                '               ^^ keyword.control.as.brs
+                '    ^^^^^^^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors annotations on classes, fields and methods', async () => {
+            await testGrammar(`
+                 @annotation
+                ' ^^^^^^^^^^ entity.name.function.brs
+                '^ punctuation.decorator.brs
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     @inject("name")
+                '            ^^^^^^ string.quoted.double.brs
+                '     ^^^^^^ entity.name.function.brs
+                '    ^ punctuation.decorator.brs
+                     name as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                     @test
+                '     ^^^^ entity.name.function.brs
+                '    ^ punctuation.decorator.brs
+                     sub speak()
+                '        ^^^^^ entity.name.function.brs
+                '    ^^^ keyword.declaration.function.brs
+                     end sub
+                '    ^^^^^^^ keyword.declaration.function.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors code after the class normally', async () => {
+            await testGrammar(`
+                 class Person
+                '      ^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     name as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+                 sub main()
+                '    ^^^^ entity.name.function.brs
+                '^^^ keyword.declaration.function.brs
+                     name = "bob"
+                '           ^^^^^ string.quoted.double.brs
+                '         ^ keyword.operator.brs
+                '    ^^^^ entity.name.variable.local.brs
+                 end sub
+                '^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+
+        it('does not color variables, params or properties named optional as a keyword', async () => {
+            await testGrammar(`
+                 sub optional(optional = true)
+                '             ^^^^^^^^ - keyword.other.optional.brs
+                '    ^^^^^^^^ entity.name.function.brs - keyword.other.optional.brs
+                     optional = false
+                '    ^^^^^^^^ entity.name.variable.local.brs - keyword.other.optional.brs
+                     print x.optional
+                '            ^^^^^^^^ variable.other.object.property.brs - keyword.other.optional.brs
+                     return optional
+                '           ^^^^^^^^ entity.name.variable.local.brs - keyword.other.optional.brs
+                 end sub
+            `);
+        });
+
+        it('scopes the whole class body as meta.class.brs', async () => {
+            await testGrammar(`
+                 class Person
+                '^^^^^ meta.class.brs
+                     name as string
+                '    ^^^^ meta.class.brs
+                     sub new()
+                '        ^^^ meta.class.brs
+                     end sub
+                 end class
+                '^^^^^^^^^ meta.class.brs
+                 x = 1
+                '^ - meta.class.brs
+            `);
+        });
+    });
+
+    describe('interfaces (extended)', () => {
+        it('colors the interface declaration and end interface', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors an interface that extends another interface', async () => {
+            await testGrammar(`
+                 interface Child extends Person
+                '                        ^^^^^^ entity.other.inherited-class.brs
+                '                ^^^^^^^ storage.modifier.brs
+                '          ^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors an interface that extends a namespaced interface', async () => {
+            await testGrammar(`
+                 interface Child extends alpha.beta.Person
+                '                        ^^^^^^^^^^^^^^^^^ entity.other.inherited-class.brs
+                '                ^^^^^^^ storage.modifier.brs
+                '          ^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors interface fields', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     name as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                     age as integer
+                '           ^^^^^^^ storage.type.brs
+                '        ^^ keyword.control.as.brs
+                '    ^^^ variable.object.property.brs
+                     children as Person[]
+                '                ^^^^^^ support.type.brs entity.name.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                     parent as alpha.beta.Person
+                '                         ^^^^^^ support.type.brs entity.name.type.brs
+                '                    ^^^^ support.type.brs entity.name.type.brs
+                '              ^^^^^ support.type.brs entity.name.type.brs
+                '           ^^ keyword.control.as.brs
+                '    ^^^^^^ variable.object.property.brs
+                     data as object
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                     anything as dynamic
+                '                ^^^^^^^ storage.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                     untyped
+                '    ^^^^^^^ variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors the optional keyword on interface fields', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     optional name as string
+                '                     ^^^^^^ storage.type.brs
+                '                  ^^ keyword.control.as.brs
+                '             ^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     optional age as integer
+                '                    ^^^^^^^ storage.type.brs
+                '                 ^^ keyword.control.as.brs
+                '             ^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     optional untyped
+                '             ^^^^^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors an interface field named optional', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     optional
+                '    ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                     optional as string
+                '                ^^^^^^ storage.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                     optional optional as Person
+                '                         ^^^^^^ support.type.brs entity.name.type.brs
+                '                      ^^ keyword.control.as.brs
+                '             ^^^^^^^^ variable.object.property.brs - keyword.other.optional.brs
+                '    ^^^^^^^^ keyword.other.optional.brs - variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors interface fields named like keywords', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     end as string
+                '           ^^^^^^ storage.type.brs
+                '        ^^ keyword.control.as.brs
+                '    ^^^ variable.object.property.brs
+                     as as string
+                '          ^^^^^^ storage.type.brs
+                '       ^^ keyword.control.as.brs
+                '    ^^ variable.object.property.brs
+                     function as string
+                '                ^^^^^^ storage.type.brs
+                '             ^^ keyword.control.as.brs
+                '    ^^^^^^^^ variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors comments after interface members', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     name as string ' the name
+                '                   ^^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                     optional age as integer ' the age
+                '                            ^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '                    ^^^^^^^ storage.type.brs
+                '                 ^^ keyword.control.as.brs
+                '             ^^^ variable.object.property.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     sub speak() ' speak
+                '                ^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '              ^ punctuation.definition.parameters.end.brs
+                '             ^ punctuation.definition.parameters.begin.brs
+                '        ^^^^^ entity.name.function.member.brs
+                '    ^^^ storage.type.function.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors interface methods', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     sub speak()
+                '              ^ punctuation.definition.parameters.end.brs
+                '             ^ punctuation.definition.parameters.begin.brs
+                '        ^^^^^ entity.name.function.member.brs
+                '    ^^^ storage.type.function.brs
+                     function getName() as string
+                '                          ^^^^^^ storage.type.brs
+                '                       ^^ keyword.control.as.brs
+                '                     ^ punctuation.definition.parameters.end.brs
+                '                    ^ punctuation.definition.parameters.begin.brs
+                '             ^^^^^^^ entity.name.function.member.brs
+                '    ^^^^^^^^ storage.type.function.brs
+                     function getParent() as alpha.beta.Person
+                '                                       ^^^^^^ support.type.brs entity.name.type.brs
+                '                                  ^^^^ support.type.brs entity.name.type.brs
+                '                            ^^^^^ support.type.brs entity.name.type.brs
+                '                         ^^ keyword.control.as.brs
+                '                       ^ punctuation.definition.parameters.end.brs
+                '                      ^ punctuation.definition.parameters.begin.brs
+                '             ^^^^^^^^^ entity.name.function.member.brs
+                '    ^^^^^^^^ storage.type.function.brs
+                     function getChildren() as Person[]
+                '                              ^^^^^^ support.type.brs entity.name.type.brs
+                '                           ^^ keyword.control.as.brs
+                '                         ^ punctuation.definition.parameters.end.brs
+                '                        ^ punctuation.definition.parameters.begin.brs
+                '             ^^^^^^^^^^^ entity.name.function.member.brs
+                '    ^^^^^^^^ storage.type.function.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors interface method parameters', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     sub speak(words as string, volume = 1 as integer)
+                '                                                    ^ punctuation.definition.parameters.end.brs
+                '                                             ^^^^^^^ storage.type.brs
+                '                                          ^^ keyword.control.as.brs
+                '                                        ^ constant.numeric.brs
+                '                                      ^ keyword.operator.brs
+                '                               ^^^^^^ variable.parameter.brs
+                '                       ^^^^^^ storage.type.brs
+                '                    ^^ keyword.control.as.brs
+                '              ^^^^^ variable.parameter.brs
+                '             ^ punctuation.definition.parameters.begin.brs
+                '        ^^^^^ entity.name.function.member.brs
+                '    ^^^ storage.type.function.brs
+                     function find(name, callback as function) as object
+                '                                                 ^^^^^^ storage.type.brs
+                '                                              ^^ keyword.control.as.brs
+                '                                            ^ punctuation.definition.parameters.end.brs
+                '                                    ^^^^^^^^ storage.type.brs
+                '                                 ^^ keyword.control.as.brs
+                '                        ^^^^^^^^ variable.parameter.brs
+                '                  ^^^^ variable.parameter.brs
+                '                 ^ punctuation.definition.parameters.begin.brs
+                '             ^^^^ entity.name.function.member.brs
+                '    ^^^^^^^^ storage.type.function.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors optional interface methods', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     optional sub speak()
+                '                       ^ punctuation.definition.parameters.end.brs
+                '                      ^ punctuation.definition.parameters.begin.brs
+                '                 ^^^^^ entity.name.function.member.brs
+                '             ^^^ storage.type.function.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                     optional function getAge(years as integer) as integer
+                '                                                  ^^^^^^^ storage.type.brs
+                '                                               ^^ keyword.control.as.brs
+                '                                             ^ punctuation.definition.parameters.end.brs
+                '                                      ^^^^^^^ storage.type.brs
+                '                                   ^^ keyword.control.as.brs
+                '                             ^^^^^ variable.parameter.brs
+                '                            ^ punctuation.definition.parameters.begin.brs
+                '                      ^^^^^^ entity.name.function.member.brs
+                '             ^^^^^^^^ storage.type.function.brs
+                '    ^^^^^^^^ keyword.other.optional.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors annotations inside interfaces', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     @deprecated
+                '     ^^^^^^^^^^ entity.name.function.brs
+                '    ^ punctuation.decorator.brs
+                     name as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
+        it('colors code after the interface normally', async () => {
+            await testGrammar(`
+                 interface Person
+                '          ^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     name as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '    ^^^^ variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+                 sub main()
+                '    ^^^^ entity.name.function.brs
+                '^^^ keyword.declaration.function.brs
+                     name = "bob"
+                '           ^^^^^ string.quoted.double.brs
+                '         ^ keyword.operator.brs
+                '    ^^^^ entity.name.variable.local.brs
+                 end sub
+                '^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+    });
+
+    describe('language', () => {
+        it('colors trailing apostrophe comments', async () => {
+            await testGrammar(`
+                 name = 1 ' trailing comment
+                '         ^^^^^^^^^^^^^^^^^^ comment.line.apostrophe.brs punctuation.definition.comment.brs
+                '       ^ constant.numeric.brs
+                '     ^ keyword.operator.brs
+                '^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors rem comments', async () => {
+            await testGrammar(`
+                 rem a comment
+                '^^^^^^^^^^^^^ comment.line.rem.brs
+                 REM upper case comment
+                '^^^^^^^^^^^^^^^^^^^^^^ comment.line.rem.brs
+            `);
+        });
+
+        it('colors logical operators', async () => {
+            await testGrammar(`
+                 result = a and b or not c
+                '                        ^ entity.name.variable.local.brs
+                '                    ^^^ keyword.operator.logical.word
+                '                 ^^ keyword.operator.logical.word
+                '               ^ entity.name.variable.local.brs
+                '           ^^^ keyword.operator.logical.word
+                '         ^ entity.name.variable.local.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 result = a AND b OR NOT c
+                '                        ^ entity.name.variable.local.brs
+                '                    ^^^ keyword.operator.logical.word
+                '                 ^^ keyword.operator.logical.word
+                '               ^ entity.name.variable.local.brs
+                '           ^^^ keyword.operator.logical.word
+                '         ^ entity.name.variable.local.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors math and comparison operators', async () => {
+            await testGrammar(`
+                 x = 1 + 2 - 3 * 4 / 5 ^ 6
+                '                        ^ constant.numeric.brs
+                '                      ^ keyword.operator.brs
+                '                    ^ constant.numeric.brs
+                '                  ^ keyword.operator.brs
+                '                ^ constant.numeric.brs
+                '              ^ keyword.operator.brs
+                '            ^ constant.numeric.brs
+                '          ^ keyword.operator.brs
+                '        ^ constant.numeric.brs
+                '      ^ keyword.operator.brs
+                '    ^ constant.numeric.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 x = 7 mod 2
+                '          ^ constant.numeric.brs
+                '      ^^^ keyword.operator.brs
+                '    ^ constant.numeric.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 y = a = b
+                '        ^ entity.name.variable.local.brs
+                '      ^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 y = a <> b
+                '         ^ entity.name.variable.local.brs
+                '      ^^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 y = a >= b
+                '         ^ entity.name.variable.local.brs
+                '      ^^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 y = a > b
+                '        ^ entity.name.variable.local.brs
+                '      ^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 y = a < b
+                '        ^ entity.name.variable.local.brs
+                '      ^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 s = "a" & "b"
+                '          ^^^ string.quoted.double.brs
+                '        ^ keyword.operator.brs
+                '    ^^^ string.quoted.double.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors boolean and invalid literals', async () => {
+            await testGrammar(`
+                 a = true
+                '    ^^^^ constant.language.boolean.true.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 b = false
+                '    ^^^^^ constant.language.boolean.false.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 c = invalid
+                '    ^^^^^^^ constant.language.null.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+                 d = TRUE
+                '    ^^^^ constant.language.boolean.true.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors identifiers with type designators', async () => {
+            await testGrammar(`
+                 count% = 1
+                '         ^ constant.numeric.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 ratio! = 1.5
+                '         ^^^ constant.numeric.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 total# = 2.5
+                '         ^^^ constant.numeric.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 name$ = "bob"
+                '        ^^^^^ string.quoted.double.brs
+                '      ^ keyword.operator.brs
+                '^^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors LINE_NUM', async () => {
+            await testGrammar(`
+                 print LINE_NUM
+                '      ^^^^^^^^ variable.language
+                '^^^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors if statements', async () => {
+            await testGrammar(`
+                 if x = 1 then
+                '         ^^^^ keyword.control.brs
+                '       ^ constant.numeric.brs
+                '     ^ keyword.operator.brs
+                '   ^ entity.name.variable.local.brs
+                '^^ keyword.control.brs
+                 else if x = 2 then
+                '              ^^^^ keyword.control.brs
+                '            ^ constant.numeric.brs
+                '          ^ keyword.operator.brs
+                '        ^ entity.name.variable.local.brs
+                '^^^^^^^ keyword.control.brs
+                 elseif x = 3
+                '           ^ constant.numeric.brs
+                '         ^ keyword.operator.brs
+                '       ^ entity.name.variable.local.brs
+                '^^^^^^ keyword.control.brs
+                 else
+                '^^^^ keyword.control.brs
+                 end if
+                '    ^^ keyword.control.brs
+                '^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors single-line if statements', async () => {
+            await testGrammar(`
+                 if x then print "x"
+                '                ^^^ string.quoted.double.brs
+                '          ^^^^^ keyword.control.brs
+                '     ^^^^ keyword.control.brs
+                '   ^ entity.name.variable.local.brs
+                '^^ keyword.control.brs
+                 if (x = 1) then print "x"
+                '                      ^^^ string.quoted.double.brs
+                '                ^^^^^ keyword.control.brs
+                '           ^^^^ keyword.control.brs
+                '        ^ constant.numeric.brs
+                '      ^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '^^ keyword.control.brs
+            `);
+        });
+
+        it('colors for loops', async () => {
+            await testGrammar(`
+                 for i = 0 to 10 step 2
+                '                     ^ constant.numeric.brs
+                '                ^^^^ keyword.control.brs
+                '             ^^ constant.numeric.brs
+                '          ^^ keyword.control.brs
+                '        ^ constant.numeric.brs
+                '      ^ keyword.operator.brs
+                '    ^ entity.name.variable.local.brs
+                '^^^ keyword.control.brs
+                     exit for
+                '    ^^^^^^^^ keyword.control.brs
+                 end for
+                '    ^^^ keyword.control.brs
+                '^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors for each loops', async () => {
+            await testGrammar(`
+                 for each item in items
+                '                 ^^^^^ entity.name.variable.local.brs
+                '              ^^ keyword.control.brs
+                '         ^^^^ entity.name.variable.local.brs
+                '^^^^^^^^ keyword.control.brs
+                     continue for
+                '    ^^^^^^^^^^^^ keyword.control.loop.brs
+                 end for
+                '    ^^^ keyword.control.brs
+                '^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors while loops', async () => {
+            await testGrammar(`
+                 while x < 10
+                '          ^^ constant.numeric.brs
+                '        ^ keyword.operator.brs
+                '      ^ entity.name.variable.local.brs
+                '^^^^^ keyword.control.brs
+                     continue while
+                '    ^^^^^^^^^^^^^^ keyword.control.loop.brs
+                     exit while
+                '    ^^^^^^^^^^ keyword.control.brs
+                 end while
+                '    ^^^^^ keyword.control.brs
+                '^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors try/catch and throw', async () => {
+            await testGrammar(`
+                 try
+                '^^^ keyword.control.trycatch.brs
+                     throw "oops"
+                '          ^^^^^^ string.quoted.double.brs
+                '    ^^^^^ keyword.control.brs
+                 catch e
+                '      ^ entity.name.variable.local.brs
+                '^^^^^ keyword.control.trycatch.brs
+                     print e.message
+                '            ^^^^^^^ variable.other.object.property.brs
+                '          ^ entity.name.variable.local.brs
+                '    ^^^^^ keyword.control.brs
+                 end try
+                '    ^^^ keyword.control.trycatch.brs
+                '^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors goto and stop', async () => {
+            await testGrammar(`
+                 goto someLabel
+                '     ^^^^^^^^^ entity.name.variable.local.brs
+                '^^^^ keyword.control.brs
+                 stop
+                '^^^^ keyword.control.brs
+            `);
+        });
+
+        it('colors dim and const', async () => {
+            await testGrammar(`
+                 dim items[5]
+                '          ^ constant.numeric.brs
+                '    ^^^^^ entity.name.variable.local.brs
+                '^^^ storage.type.brs
+                 const PI = 3.14
+                '           ^^^^ constant.numeric.brs
+                '         ^ keyword.operator.brs
+                '      ^^ entity.name.variable.local.brs
+                '^^^^^ storage.type.brs
+            `);
+        });
+
+        it('colors the new keyword', async () => {
+            await testGrammar(`
+                 person = new Person()
+                '         ^^^ keyword.operator.new.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors keywords followed by parens as keywords rather than function calls', async () => {
+            await testGrammar(`
+                 print("hello")
+                '      ^^^^^^^ string.quoted.double.brs
+                '^^^^^ keyword.control.brs
+                 return(1)
+                '       ^ constant.numeric.brs
+                '^^^^^^ keyword.control.flow.return.brs
+                 return (a + b)
+                '            ^ entity.name.variable.local.brs
+                '          ^ keyword.operator.brs
+                '        ^ entity.name.variable.local.brs
+                '^^^^^^ keyword.control.flow.return.brs
+                 while(x < 1)
+                '          ^ constant.numeric.brs
+                '        ^ keyword.operator.brs
+                '      ^ entity.name.variable.local.brs
+                '^^^^^ keyword.control.brs
+                 end while
+                '    ^^^^^ keyword.control.brs
+                '^^^ keyword.control.brs
+                 x = 5 mod(2)
+                '          ^ constant.numeric.brs
+                '      ^^^ keyword.operator.brs
+                '    ^ constant.numeric.brs
+                '  ^ keyword.operator.brs
+                '^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors object methods named like keywords as function calls', async () => {
+            await testGrammar(`
+                 node.print()
+                '     ^^^^^ entity.name.function.brs
+                '^^^^ entity.name.variable.local.brs
+                 m.return()
+                '  ^^^^^^ entity.name.function.brs
+                '^ keyword.other.this.brs
+            `);
+        });
+
+        it('colors function calls', async () => {
+            await testGrammar(`
+                 doSomething()
+                '^^^^^^^^^^^ entity.name.function.brs
+                 result = doSomething(1, "two")
+                '                        ^^^^^ string.quoted.double.brs
+                '                     ^ constant.numeric.brs
+                '         ^^^^^^^^^^^ entity.name.function.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 m.top.observeField("text", "onTextChange")
+                '                           ^^^^^^^^^^^^^^ string.quoted.double.brs
+                '                   ^^^^^^ string.quoted.double.brs
+                '      ^^^^^^^^^^^^ entity.name.function.brs
+                '  ^^^ keyword.other.this.brs
+                '^ keyword.other.this.brs
+            `);
+        });
+
+        it('colors namespaces', async () => {
+            await testGrammar(`
+                 namespace alpha.beta
+                '                ^^^^ entity.name.type.namespace.brs
+                '               ^ punctuation.accessor.brs
+                '          ^^^^^ entity.name.type.namespace.brs
+                '^^^^^^^^^ keyword.other.namespace.brs
+                 end namespace
+                '^^^^^^^^^^^^^ keyword.other.namespace.brs
+            `);
+        });
+
+        it('colors import statements', async () => {
+            await testGrammar(`
+                 import "pkg:/source/lib.bs"
+                '       ^^^^^^^^^^^^^^^^^^^^ string.quoted.double.brs
+                '^^^^^^ keyword.control.import.brs
+            `);
+        });
+
+        it('colors template strings', async () => {
+            await testGrammar(`
+                 text = \`hello \${name}!\`
+                '                     ^^ string.template.brs
+                '                    ^ punctuation.definition.template-expression.end
+                '                ^^^^ entity.name.variable.local.brs
+                '              ^^ punctuation.definition.template-expression.begin.brs
+                '       ^^^^^^ string.template.brs
+                '     ^ keyword.operator.brs
+                '^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors named functions and subs', async () => {
+            await testGrammar(`
+                 function getName(first as string, last as string) as string
+                '                                                     ^^^^^^ storage.type.brs
+                '                                                  ^^ keyword.control.brs
+                '                                          ^^^^^^ storage.type.brs
+                '                                       ^^ keyword.control.as.brs
+                '                                  ^^^^ variable.parameter.brs
+                '                          ^^^^^^ storage.type.brs
+                '                       ^^ keyword.control.as.brs
+                '                 ^^^^^ variable.parameter.brs
+                '         ^^^^^^^ entity.name.function.brs
+                '^^^^^^^^ keyword.declaration.function.brs
+                     return first + last
+                '                   ^^^^ entity.name.variable.local.brs
+                '                 ^ keyword.operator.brs
+                '           ^^^^^ entity.name.variable.local.brs
+                '    ^^^^^^ keyword.control.flow.return.brs
+                 end function
+                '^^^^^^^^^^^^ keyword.declaration.function.brs
+                 sub main()
+                '    ^^^^ entity.name.function.brs
+                '^^^ keyword.declaration.function.brs
+                 end sub
+                '^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+
+        it('colors parameter types', async () => {
+            await testGrammar(`
+                 sub run(a as boolean, b as integer, c as longinteger, d as float, e as double, f as string, g as object, h as dynamic, i as function)
+                '                                                                                                                            ^^^^^^^^ storage.type.brs
+                '                                                                                                                         ^^ keyword.control.as.brs
+                '                                                                                                                       ^ variable.parameter.brs
+                '                                                                                                              ^^^^^^^ storage.type.brs
+                '                                                                                                           ^^ keyword.control.as.brs
+                '                                                                                                         ^ variable.parameter.brs
+                '                                                                                                 ^^^^^^ storage.type.brs
+                '                                                                                              ^^ keyword.control.as.brs
+                '                                                                                            ^ variable.parameter.brs
+                '                                                                                    ^^^^^^ storage.type.brs
+                '                                                                                 ^^ keyword.control.as.brs
+                '                                                                               ^ variable.parameter.brs
+                '                                                                       ^^^^^^ storage.type.brs
+                '                                                                    ^^ keyword.control.as.brs
+                '                                                                  ^ variable.parameter.brs
+                '                                                           ^^^^^ storage.type.brs
+                '                                                        ^^ keyword.control.as.brs
+                '                                                      ^ variable.parameter.brs
+                '                                         ^^^^^^^^^^^ storage.type.brs
+                '                                      ^^ keyword.control.as.brs
+                '                                    ^ variable.parameter.brs
+                '                           ^^^^^^^ storage.type.brs
+                '                        ^^ keyword.control.as.brs
+                '                      ^ variable.parameter.brs
+                '             ^^^^^^^ storage.type.brs
+                '          ^^ keyword.control.as.brs
+                '        ^ variable.parameter.brs
+                '    ^^^ entity.name.function.brs
+                '^^^ keyword.declaration.function.brs
+                 end sub
+                '^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+
+        it('colors inline functions', async () => {
+            await testGrammar(`
+                 callback = function(value)
+                '                    ^^^^^ entity.name.variable.local.brs
+                '           ^^^^^^^^ keyword.declaration.function.brs
+                '         ^ keyword.operator.brs
+                '^^^^^^^^ entity.name.variable.local.brs
+                     return value
+                '           ^^^^^ entity.name.variable.local.brs
+                '    ^^^^^^ keyword.control.flow.return.brs
+                 end function
+                '^^^^^^^^^^^^ keyword.declaration.function.brs
+                 onDone = sub()
+                '         ^^^ keyword.declaration.function.brs
+                '       ^ keyword.operator.brs
+                '^^^^^^ entity.name.variable.local.brs
+                 end sub
+                '^^^^^^^ keyword.declaration.function.brs
+                 items.forEach(function(item) : print item : end function)
+                '                                            ^^^^^^^^^^^^ keyword.declaration.function.brs
+                '                                     ^^^^ entity.name.variable.local.brs
+                '                               ^^^^^ keyword.control.brs
+                '                       ^^^^ entity.name.variable.local.brs
+                '              ^^^^^^^^ keyword.declaration.function.brs
+                '      ^^^^^^^ entity.name.function.brs
+                '^^^^^ entity.name.variable.local.brs
+            `);
+        });
     });
 });
 
