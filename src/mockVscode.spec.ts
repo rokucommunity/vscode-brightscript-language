@@ -16,7 +16,12 @@ enum QuickPickItemKind {
 afterEach(() => {
     delete vscode.workspace.workspaceFile;
     delete vscode.workspace._configuration;
+    vscode.workspace.workspaceFolders = [] as any;
+    vscode.workspace.findFiles = () => Promise.resolve([]) as any;
     vscode.context.globalState['_data'] = {};
+    vscode.context.workspaceState['_data'] = {};
+    vscode.context.secrets['_data'] = {};
+    vscode.context.secrets['_changeHandlers'] = [];
 });
 
 export let vscode = {
@@ -59,11 +64,16 @@ export let vscode = {
     },
     debug: {
         registerDebugConfigurationProvider: () => { },
+        registerDebugAdapterTrackerFactory: () => { },
+        registerDebugAdapterDescriptorFactory: () => { },
         onDidStartDebugSession: () => { },
         onDidTerminateDebugSession: () => { },
-        onDidReceiveDebugSessionCustomEvent: () => { }
+        onDidReceiveDebugSessionCustomEvent: () => { },
+        stopDebugging: () => { },
+        startDebugging: () => Promise.resolve(true)
     },
     languages: {
+        registerCodeLensProvider: () => { },
         registerDefinitionProvider: () => { },
         registerDocumentSymbolProvider: () => { },
         registerWorkspaceSymbolProvider: () => { },
@@ -80,10 +90,10 @@ export let vscode = {
     },
     subscriptions: [],
     commands: {
-        registerCommand: () => {
+        registerCommand: (command: string, ...args: any[]) => {
 
         },
-        executeCommand: () => {
+        executeCommand: (command: string, ...args: any[]) => {
 
         }
     },
@@ -117,6 +127,38 @@ export let vscode = {
                 return this._data[key];
             }
         } as any,
+        secrets: {
+            _data: {},
+            _changeHandlers: [] as Array<(event: { key: string }) => void>,
+            store: function(key: string, value: string) {
+                this._data[key] = value;
+                for (const handler of [...this._changeHandlers]) {
+                    handler({ key: key });
+                }
+                return Promise.resolve();
+            },
+            get: function(key: string) {
+                return Promise.resolve(this._data[key]);
+            },
+            delete: function(key: string) {
+                delete this._data[key];
+                for (const handler of [...this._changeHandlers]) {
+                    handler({ key: key });
+                }
+                return Promise.resolve();
+            },
+            onDidChange: function(handler: (event: { key: string }) => void) {
+                this._changeHandlers.push(handler);
+                return {
+                    dispose: () => {
+                        const index = this._changeHandlers.indexOf(handler);
+                        if (index >= 0) {
+                            this._changeHandlers.splice(index, 1);
+                        }
+                    }
+                };
+            }
+        } as any,
         globalStorageUri: URI.file(tempDir),
         environmentVariableCollection: {} as any,
         logUri: undefined as Uri,
@@ -140,23 +182,48 @@ export let vscode = {
             };
         },
         _configuration: {} as any,
+        _onDidChangeConfigurationEmitter: new EventEmitter(),
         getConfiguration: function(configurationName: string, scope?: ConfigurationScope | null) {
+            const store = this._configuration;
+            const emitter = this._onDidChangeConfigurationEmitter;
             return {
                 get: (name: string) => {
-                    return this._configuration?.[`${configurationName}.${name}`];
+                    return store?.[`${configurationName}.${name}`];
                 },
                 inspect: (name: string) => {
                     return {
                         key: name,
-                        globalValue: this._configuration?.[`${configurationName}.${name}`]
+                        globalValue: store?.[`${configurationName}.${name}`],
+                        workspaceValue: store?.[`${configurationName}.${name}`]
                     } as ReturnType<WorkspaceConfiguration['inspect']>;
+                },
+                update: (name: string, value: any) => {
+                    const fullKey = `${configurationName}.${name}`;
+                    if (value === undefined) {
+                        delete store[fullKey];
+                    } else {
+                        store[fullKey] = value;
+                    }
+                    emitter.emit('event', {
+                        affectsConfiguration: (section: string) => fullKey === section || fullKey.startsWith(`${section}.`)
+                    });
+                    return Promise.resolve();
                 }
             };
         },
-        onDidChangeConfiguration: () => { },
+        onDidChangeConfiguration: function(cb) {
+            this._onDidChangeConfigurationEmitter.on('event', cb);
+            return { dispose: () => this._onDidChangeConfigurationEmitter.off('event', cb) };
+        },
         onDidChangeWorkspaceFolders: () => { },
+        getWorkspaceFolder: (uri: Uri) => {
+            return undefined;
+        },
+        asRelativePath: (pathOrUri: string | Uri) => {
+            return typeof pathOrUri === 'string' ? pathOrUri : pathOrUri.fsPath;
+        },
         findFiles: (include, exclude) => {
-            return [];
+            return Promise.resolve([]) as any;
         },
         fs: {
             writeFile: (uri, buffer) => { },
@@ -169,27 +236,43 @@ export let vscode = {
         onDidCloseTextDocument: () => { }
     },
     window: {
+        registerCustomEditorProvider: () => { },
+        registerWebviewPanelSerializer: () => { },
         withProgress: (options, action) => {
             return action();
         },
-        showInputBox: () => { },
+        showInputBox: () => {
+            return Promise.resolve(undefined);
+        },
         createStatusBarItem: () => {
             return {
                 clear: () => { },
                 text: '',
                 show: () => { },
+                hide: () => { },
                 dispose: () => { }
             };
         },
         onDidChangeWindowState: () => { },
+        registerFileDecorationProvider: () => ({ dispose: () => { } }),
+        createTreeView: () => ({
+            onDidChangeVisibility: () => { },
+            onDidExpandElement: () => { },
+            onDidCollapseElement: () => { }
+        }),
         createQuickPick: () => {
             class QuickPick {
-                private emitter = new EventEmitter();
+                public emitter = new EventEmitter();
 
                 public placeholder = '';
 
                 public items: QuickPickItem[];
                 public keepScrollPosition = false;
+                public value = '';
+                public busy = false;
+                public buttons: any[] = [];
+                public activeItems: QuickPickItem[] = [];
+                public selectedItems: QuickPickItem[] = [];
 
                 public show() { }
 
@@ -207,6 +290,14 @@ export let vscode = {
 
                 public onDidChangeSelection(cb) {
                     this.emitter.on('didChangeSelection', cb);
+                }
+
+                public onDidChangeActive(cb) {
+                    this.emitter.on('didChangeActive', cb);
+                }
+
+                public onDidTriggerButton(cb) {
+                    this.emitter.on('didTriggerButton', cb);
                 }
 
                 public dispose() {
@@ -231,10 +322,10 @@ export let vscode = {
         showInformationMessage: function(message: string) {
 
         },
-        showWarningMessage: function(message: string) {
+        showWarningMessage: function(message: string, ..._rest: any[]): any {
 
         },
-        showErrorMessage: function(message: string) {
+        showErrorMessage: function(message: string, ..._rest: any[]): any {
 
         },
         activeTextEditor: {
@@ -252,6 +343,12 @@ export let vscode = {
         },
         showOpenDialog: () => {
             return Promise.resolve([]);
+        },
+        showQuickPick: () => {
+            return Promise.resolve(undefined);
+        },
+        showWorkspaceFolderPick: () => {
+            return Promise.resolve(undefined);
         }
     },
     CompletionItemKind: {
@@ -263,10 +360,41 @@ export let vscode = {
         }
     },
     EventEmitter: class {
-        public fire() {
+        private handlers = new Map<string, Array<(data: any) => void>>();
 
+        public event = (handler: (data: any) => void) => {
+            const eventName = 'event';
+            if (!this.handlers.has(eventName)) {
+                this.handlers.set(eventName, []);
+            }
+            this.handlers.get(eventName).push(handler);
+            return {
+                dispose: () => {
+                    const handlers = this.handlers.get(eventName) || [];
+                    const index = handlers.indexOf(handler);
+                    if (index > -1) {
+                        handlers.splice(index, 1);
+                    }
+                }
+            };
+        };
+
+        public fire(data?: any) {
+            const handlers = this.handlers.get('event') || [];
+            for (const handler of handlers) {
+                handler(data);
+            }
         }
-        public event() {
+
+        public dispose() {
+            this.handlers.clear();
+        }
+    },
+    tasks: {
+        registerTaskProvider: (type: string, provider: any) => {
+            return {
+                dispose: () => { }
+            };
         }
     },
     DeclarationProvider: class {
@@ -316,17 +444,26 @@ export let vscode = {
         public label: string;
         public documentation: any;
     },
-    Range: class {
+    Range: class Range {
         constructor(startLine: number, startCharacter: number, endLine: number, endCharacter: number) {
             this.startLine = startLine;
             this.startCharacter = startCharacter;
             this.endLine = endLine;
             this.endCharacter = endCharacter;
+            this.start = { line: startLine, character: startCharacter };
+            this.end = { line: endLine, character: endCharacter };
         }
         public startLine: number;
         public startCharacter: number;
         public endLine: number;
         public endCharacter: number;
+        public start: { line: number; character: number };
+        public end: { line: number; character: number };
+        public with(change: { start?: { line: number; character: number }; end?: { line: number; character: number } }) {
+            const start = change.start ?? this.start;
+            const end = change.end ?? this.end;
+            return new Range(start.line, start.character, end.line, end.character);
+        }
     },
     SymbolKind: {
         File: 0,
@@ -405,22 +542,101 @@ export let vscode = {
         }
         public value: string;
     },
-    ThemeColor: class { },
+    ThemeColor: class {
+        constructor(public readonly id: string) { }
+    },
+    ThemeIcon: class {
+        constructor(public id: string, public color?: any) { }
+    },
+    TextEdit: class {
+        constructor(public range: any, public newText: string) { }
+        static replace(range: any, newText: string) {
+            return new vscode.TextEdit(range, newText);
+        }
+    },
     Uri: {
         file: (src: string) => {
             return {
+                fsPath: src,
+                path: src,
+                scheme: 'file',
+                authority: '',
+                query: '',
+                fragment: '',
                 with: () => {
                     return {};
+                },
+                toJSON: () => {
+                    return {
+                        fsPath: src,
+                        path: src,
+                        scheme: 'file'
+                    };
                 }
-            };
+            } as any;
         },
-        parse: () => { }
+        parse: (value?: string) => {
+            const separatorIndex = value?.indexOf(':') ?? -1;
+            if (separatorIndex < 0) {
+                return undefined;
+            }
+            return {
+                scheme: value.slice(0, separatorIndex),
+                path: value.slice(separatorIndex + 1),
+                toString: () => value
+            } as any;
+        }
     },
     SnippetString: class {
         constructor(value: string = null) {
             this.value = value;
         }
         public value: string;
+    },
+    Task: class {
+        constructor(definition, scope, name, source, execution, problemMatchers = []) {
+            this.definition = definition;
+            this.scope = scope;
+            this.name = name;
+            this.source = source;
+            this.execution = execution;
+            this.problemMatchers = problemMatchers;
+        }
+        public definition: any;
+        public scope: any;
+        public name: string;
+        public source: string;
+        public execution: any;
+        public problemMatchers: any[];
+        public isBackground: boolean;
+        public presentationOptions: any;
+        public group: any;
+        public runOptions: any;
+    },
+    ShellExecution: class {
+        constructor(commandLine: string) {
+            this.commandLine = commandLine;
+        }
+        public commandLine: string;
+    },
+    CustomExecution: class {
+        constructor(callback: () => Promise<any>) {
+            this.callback = callback;
+        }
+        public callback: () => Promise<any>;
+    },
+    TaskScope: {
+        Global: 1,
+        Workspace: 2
+    },
+    DebugConfigurationProviderTriggerKind: {
+        Initial: 1,
+        Dynamic: 2
+    },
+    ConfigurationTarget: {
+        Global: 1,
+        Workspace: 2,
+        WorkspaceFolder: 3
     }
 };
 

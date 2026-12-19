@@ -2,12 +2,14 @@ import { expect } from 'chai';
 import * as path from 'path';
 import { createSandbox } from 'sinon';
 import { QuickPickItemKind } from 'vscode';
-import { UserInputManager, manualHostItemId } from './UserInputManager';
+import { UserInputManager, manualHostItemId, scanForDevicesItemId } from './UserInputManager';
 import { vscode } from '../mockVscode.spec';
 import { standardizePath as s } from 'brighterscript';
 import * as fsExtra from 'fs-extra';
-import type { RokuDeviceDetails } from '../ActiveDeviceManager';
-import { ActiveDeviceManager } from '../ActiveDeviceManager';
+import type { RokuDevice } from '../deviceDiscovery/DeviceManager';
+import { DeviceManager } from '../deviceDiscovery/DeviceManager';
+import { GlobalStateManager } from '../GlobalStateManager';
+import { CredentialStore } from './CredentialStore';
 import { icons } from '../icons';
 
 const sinon = createSandbox();
@@ -28,14 +30,22 @@ Module.prototype.require = function hijacked(file) {
 describe('UserInputManager', () => {
 
     let userInputManager: UserInputManager;
+    let deviceManager: DeviceManager;
+    let globalStateManager: GlobalStateManager;
+    let credentialStore: CredentialStore;
 
     beforeEach(() => {
         fsExtra.emptyDirSync(tempDir);
 
-        //prevent the 'start' method from actually running
-        sinon.stub(ActiveDeviceManager.prototype as any, 'start').callsFake(() => { });
-        let activeDeviceManager = new ActiveDeviceManager();
-        userInputManager = new UserInputManager(activeDeviceManager);
+        //prevent the DeviceManager from actually running
+        sinon.stub(DeviceManager.prototype as any, 'initialize').callsFake(() => { });
+        sinon.stub(DeviceManager.prototype as any, 'setupConfiguration').callsFake(() => { });
+        sinon.stub(DeviceManager.prototype as any, 'setupWindowFocusHandling').callsFake(() => { });
+        sinon.stub(DeviceManager.prototype as any, 'setupMonitors').callsFake(() => { });
+        globalStateManager = new GlobalStateManager(vscode.context);
+        deviceManager = new DeviceManager(vscode.context, globalStateManager);
+        credentialStore = new CredentialStore(vscode.context);
+        userInputManager = new UserInputManager(deviceManager, credentialStore);
     });
 
     afterEach(() => {
@@ -44,49 +54,72 @@ describe('UserInputManager', () => {
     });
 
     describe('createHostQuickPickList', () => {
-        const devices: Array<RokuDeviceDetails> = [{
+        const devices: Array<RokuDevice> = [{
+            ip: '1.1.1.1',
+            serialNumber: 'alpha',
+            key: 's:alpha',
+            deviceState: 'online',
+            lastDeviceState: 'unknown',
+            isDiscovered: true,
+            isConfigured: false,
+            device: { host: '1.1.1.1' },
             deviceInfo: {
                 'user-device-name': 'roku1',
                 'serial-number': 'alpha',
                 'model-number': 'model1',
                 'software-version': '11.5.0'
-            },
-            id: '1',
-            ip: '1.1.1.1',
-            location: '???'
+            }
         }, {
+            ip: '1.1.1.2',
+            serialNumber: 'beta',
+            key: 's:beta',
+            deviceState: 'online',
+            lastDeviceState: 'unknown',
+            isDiscovered: true,
+            isConfigured: false,
+            device: { host: '1.1.1.2' },
             deviceInfo: {
                 'user-device-name': 'roku2',
                 'serial-number': 'beta',
                 'model-number': 'model2',
                 'software-version': '11.5.0'
-            },
-            id: '2',
-            ip: '1.1.1.2',
-            location: '???'
+            }
         }, {
+            ip: '1.1.1.3',
+            serialNumber: 'charlie',
+            key: 's:charlie',
+            deviceState: 'online',
+            lastDeviceState: 'unknown',
+            isDiscovered: true,
+            isConfigured: false,
+            device: { host: '1.1.1.3' },
             deviceInfo: {
                 'user-device-name': 'roku3',
                 'serial-number': 'charlie',
                 'model-number': 'model3',
                 'software-version': '11.5.0'
-            },
-            id: '3',
-            ip: '1.1.1.3',
-            location: '???'
+            }
         }];
-        function label(device: RokuDeviceDetails) {
+
+        function label(device: RokuDevice) {
             return `${device.deviceInfo['model-number']} – ${device.deviceInfo['user-device-name']} – OS ${device.deviceInfo['software-version']} – ${device.ip}`;
         }
 
-        it('includes "manual', () => {
+        it('includes "manual" and "scan" options', () => {
             expect(
                 userInputManager['createHostQuickPickList']([], undefined)
             ).to.eql([{
                 label: 'Enter manually',
                 device: {
                     id: manualHostItemId
-                }
+                },
+                iconPath: new vscode.ThemeIcon('keyboard')
+            }, {
+                label: 'Scan for devices',
+                device: {
+                    id: scanForDevicesItemId
+                },
+                iconPath: new vscode.ThemeIcon('radio-tower')
             }]);
         });
 
@@ -110,14 +143,21 @@ describe('UserInputManager', () => {
                     label: 'Enter manually',
                     device: {
                         id: manualHostItemId
-                    }
+                    },
+                    iconPath: new vscode.ThemeIcon('keyboard')
+                }, {
+                    label: 'Scan for devices',
+                    device: {
+                        id: scanForDevicesItemId
+                    },
+                    iconPath: new vscode.ThemeIcon('radio-tower')
                 }]
             );
         });
 
         it('moves active device to the top', () => {
             expect(
-                userInputManager['createHostQuickPickList']([devices[0], devices[1], devices[2]], devices[1]).map(x => x.label)
+                userInputManager['createHostQuickPickList']([devices[0], devices[1], devices[2]], devices[1].key).map(x => x.label)
             ).to.eql([
                 'last used',
                 label(devices[1]),
@@ -125,13 +165,61 @@ describe('UserInputManager', () => {
                 label(devices[0]),
                 label(devices[2]),
                 ' ',
-                'Enter manually'
+                'Enter manually',
+                'Scan for devices'
             ]);
         });
 
-        it('includes the spinner text when "last used" and "other devices" separators are both present', () => {
+        const cloudDevice = {
+            serialNumber: 'XY020078HH5S',
+            key: 's:XY020078HH5S',
+            deviceState: 'online',
+            lastDeviceState: 'unknown',
+            isDiscovered: false,
+            isConfigured: false,
+            device: { id: '83', rceToken: 'secret' },
+            rce: { id: 83, status: 'running' },
+            deviceInfo: {
+                'user-device-name': 'Chris',
+                'serial-number': 'XY020078HH5S',
+                'model-number': '2910X',
+                'software-version': '15.2.4'
+            }
+        } as any;
+
+        it('keeps cloud devices (which have no ip) in the list when no last-used device exists', () => {
+            const labels = userInputManager['createHostQuickPickList']([devices[0], cloudDevice], undefined).map(x => x.label);
+            expect(labels.some(itemLabel => itemLabel.includes('Chris'))).to.be.true;
+            expect(labels).to.include(label(devices[0]));
+        });
+
+        it('keeps cloud devices in the list alongside a last-used LAN device', () => {
+            const labels = userInputManager['createHostQuickPickList']([devices[0], devices[1], cloudDevice], devices[1].key).map(x => x.label);
+            expect(labels.filter(itemLabel => itemLabel.includes('Chris'))).to.have.length(1);
+            expect(labels[0]).to.equal('last used');
+        });
+
+        it('moves a last-used cloud device to the top', () => {
+            const labels = userInputManager['createHostQuickPickList']([devices[0], cloudDevice], cloudDevice.key).map(x => x.label);
+            expect(labels[0]).to.equal('last used');
+            expect(labels[1]).to.include('Chris');
+            expect(labels[2]).to.equal('other devices');
+        });
+
+        it('matches a last-used cloud device whose key drifted from rce id to esn after boot', () => {
+            //the picker stored `rce:{id}` while the instance was booting; once the esn arrived the
+            //device's key became `s:{esn}`, and the DeviceManager resolves the old key to the same device
+            sinon.stub(deviceManager, 'getDevice').callsFake((keyOrLookup: any) => {
+                return keyOrLookup === 'rce:83' ? cloudDevice : undefined;
+            });
+            const labels = userInputManager['createHostQuickPickList']([devices[0], cloudDevice], 'rce:83').map(x => x.label);
+            expect(labels[0]).to.equal('last used');
+            expect(labels[1]).to.include('Chris');
+        });
+
+        it('includes action items when "last used" and "other devices" separators are both present', () => {
             expect(
-                userInputManager['createHostQuickPickList'](devices, devices[1]).map(x => x.label)
+                userInputManager['createHostQuickPickList'](devices, devices[1].key).map(x => x.label)
             ).to.eql([
                 'last used',
                 label(devices[1]),
@@ -139,11 +227,12 @@ describe('UserInputManager', () => {
                 label(devices[0]),
                 label(devices[2]),
                 ' ',
-                'Enter manually'
+                'Enter manually',
+                'Scan for devices'
             ]);
         });
 
-        it('includes the spinner text if "devices" separator is present', () => {
+        it('includes action items when "devices" separator is present', () => {
             expect(
                 userInputManager['createHostQuickPickList'](devices, null).map(x => x.label)
             ).to.eql([
@@ -152,27 +241,356 @@ describe('UserInputManager', () => {
                 label(devices[1]),
                 label(devices[2]),
                 ' ',
-                'Enter manually'
+                'Enter manually',
+                'Scan for devices'
             ]);
         });
 
-        it('includes the spinner text if only "last used" separator is present', () => {
+        it('includes action items when only "last used" separator is present', () => {
             expect(
-                userInputManager['createHostQuickPickList']([devices[0]], devices[0]).map(x => x.label)
+                userInputManager['createHostQuickPickList']([devices[0]], devices[0].key).map(x => x.label)
             ).to.eql([
                 'last used',
                 label(devices[0]),
                 ' ',
-                'Enter manually'
+                'Enter manually',
+                'Scan for devices'
             ]);
         });
 
-        it('includes the spinner text when no other device entries are present', () => {
+        it('includes action items when no devices are present', () => {
             expect(
                 userInputManager['createHostQuickPickList']([], null).map(x => x.label)
             ).to.eql([
-                'Enter manually'
+                'Enter manually',
+                'Scan for devices'
             ]);
+        });
+    });
+
+    describe('promptForHost', () => {
+        it('calls scan() instead of refresh() when picker opens', async () => {
+            const scanSpy = sinon.spy(deviceManager, 'scan');
+            const refreshSpy = sinon.spy(deviceManager, 'refresh');
+
+            // Capture the quickPick instance when created
+            let quickPick: any;
+            const originalCreateQuickPick = vscode.window.createQuickPick;
+            sinon.stub(vscode.window, 'createQuickPick').callsFake(() => {
+                quickPick = originalCreateQuickPick();
+                return quickPick;
+            });
+
+            // Start the prompt (don't await - it waits for user input)
+            const promptPromise = userInputManager.promptForHost();
+
+            // Give it a tick to set up
+            await new Promise<void>(resolve => {
+                setTimeout(resolve, 10);
+            });
+
+            // Verify scan was called, not refresh
+            expect(scanSpy.called).to.be.true;
+            expect(refreshSpy.called).to.be.false;
+
+            // Clean up by hiding the quickpick (triggers rejection)
+            quickPick?.hide();
+            await promptPromise.catch(() => { });
+        });
+
+        it('returns the host and the raw device info for a typed-in IP', async () => {
+            let quickPick: any;
+            const originalCreateQuickPick = vscode.window.createQuickPick;
+            sinon.stub(vscode.window, 'createQuickPick').callsFake(() => {
+                quickPick = originalCreateQuickPick();
+                return quickPick;
+            });
+
+            const deviceInfo = {
+                'serial-number': 'abc123',
+                'software-version': '11.5.0'
+            };
+            sinon.stub(deviceManager, 'validateAndAddDevice').resolves({ ip: '1.2.3.4', deviceInfo: deviceInfo, device: { host: '1.2.3.4' } } as any);
+
+            const promptPromise = userInputManager.promptForHost();
+
+            //let the picker finish setting up
+            await new Promise<void>(resolve => {
+                setTimeout(resolve, 10);
+            });
+
+            //simulate the user typing an IP and pressing enter
+            quickPick.value = '1.2.3.4';
+            quickPick.emitter.emit('didAccept');
+
+            const result = await promptPromise;
+            expect(result).to.eql({ host: '1.2.3.4', deviceInfo: deviceInfo, device: { host: '1.2.3.4' } });
+        });
+
+        it('resolves with the precomputed device option and rce status for a cloud emulator pick, skipping the LAN health check', async () => {
+            let quickPick: any;
+            const originalCreateQuickPick = vscode.window.createQuickPick;
+            sinon.stub(vscode.window, 'createQuickPick').callsFake(() => {
+                quickPick = originalCreateQuickPick();
+                return quickPick;
+            });
+            const healthCheckSpy = sinon.spy(deviceManager, 'healthCheckDevice');
+            const rceDevice = {
+                ip: undefined,
+                key: 'rce:83',
+                deviceState: 'online',
+                lastDeviceState: 'online',
+                deviceInfo: { 'default-device-name': 'Cloud Device' },
+                isDiscovered: true,
+                isConfigured: false,
+                rce: { id: 83, status: 'shutdown' },
+                device: { id: '83', rceToken: 'secret' }
+            } as unknown as RokuDevice;
+
+            const promptPromise = userInputManager.promptForHost();
+
+            await new Promise<void>(resolve => {
+                setTimeout(resolve, 10);
+            });
+
+            //simulate the user selecting the cloud device item
+            quickPick.emitter.emit('didChangeSelection', [{ label: 'Cloud Device', device: rceDevice }]);
+            quickPick.emitter.emit('didAccept');
+
+            const result = await promptPromise;
+
+            expect(healthCheckSpy.called).to.be.false;
+            expect(result).to.eql({
+                host: undefined,
+                deviceInfo: rceDevice.deviceInfo,
+                device: rceDevice.device,
+                rce: { status: 'shutdown' }
+            });
+        });
+
+        it('returns the manually-entered host along with the probed device info', async () => {
+            let quickPick: any;
+            const originalCreateQuickPick = vscode.window.createQuickPick;
+            sinon.stub(vscode.window, 'createQuickPick').callsFake(() => {
+                quickPick = originalCreateQuickPick();
+                return quickPick;
+            });
+            const deviceInfo = {
+                'serial-number': 'manual123',
+                'software-version': '11.5.0'
+            };
+            //manual entry probes the device the same way, so the gathered device info comes back too
+            sinon.stub(userInputManager, 'promptForHostManual').resolves({ host: '9.8.7.6', deviceInfo: deviceInfo, device: { host: '9.8.7.6' } });
+
+            const promptPromise = userInputManager.promptForHost();
+
+            await new Promise<void>(resolve => {
+                setTimeout(resolve, 10);
+            });
+
+            //simulate the user selecting the "manual entry" item
+            quickPick.emitter.emit('didChangeSelection', [{ id: manualHostItemId, label: 'Enter manually' }]);
+            quickPick.emitter.emit('didAccept');
+
+            const result = await promptPromise;
+            expect(result).to.eql({ host: '9.8.7.6', deviceInfo: deviceInfo, device: { host: '9.8.7.6' } });
+        });
+    });
+
+    describe('promptForHostManual', () => {
+        it('probes the typed host and returns it with the gathered device info', async () => {
+            sinon.stub(vscode.window, 'showInputBox').resolves('4.3.2.1');
+            const deviceInfo = {
+                'serial-number': 'manual123',
+                'software-version': '11.5.0'
+            };
+            const validateStub = sinon.stub(deviceManager, 'validateAndAddDevice').resolves({ ip: '4.3.2.1', deviceInfo: deviceInfo, device: { host: '4.3.2.1' } } as any);
+
+            const result = await userInputManager.promptForHostManual();
+
+            expect(validateStub.calledWith('4.3.2.1')).to.be.true;
+            expect(result).to.eql({ host: '4.3.2.1', deviceInfo: deviceInfo, device: { host: '4.3.2.1' } });
+        });
+
+        it('returns undefined when the user cancels the input box', async () => {
+            sinon.stub(vscode.window, 'showInputBox').resolves(undefined);
+            const validateStub = sinon.stub(deviceManager, 'validateAndAddDevice');
+
+            const result = await userInputManager.promptForHostManual();
+
+            expect(result).to.be.undefined;
+            expect(validateStub.called).to.be.false;
+        });
+    });
+
+    describe('collectDevicePasswordCandidates', () => {
+        //the new signature takes (host, serialNumber, extraCandidates); the launch-config equivalent is
+        //extraCandidates = [result.password, config.password]
+        const callCollect = (
+            serialNumber: string | undefined,
+            extraCandidates: Array<string | undefined>,
+            host?: string
+        ): Promise<string[]> => (userInputManager as any).collectDevicePasswordCandidates(host, serialNumber, extraCandidates);
+
+        beforeEach(async () => {
+            await credentialStore.clearAll();
+        });
+
+        it('returns an empty list when every source is empty or a variable placeholder', async () => {
+            // eslint-disable-next-line no-template-curly-in-string
+            const candidates = await callCollect(undefined, ['${activeHostPassword}', '${promptForPassword}']);
+            expect(candidates).to.deep.equal([]);
+        });
+
+        it('filters out falsy entries', async () => {
+            const candidates = await callCollect(undefined, [undefined, '']);
+            expect(candidates).to.deep.equal([]);
+        });
+
+        it('includes the default password followed by the extra candidates in order', async () => {
+            sinon.stub(deviceManager, 'getDefaultPassword').returns('default-pw');
+            const candidates = await callCollect(undefined, ['result-pw', 'config-pw']);
+            expect(candidates).to.deep.equal(['default-pw', 'result-pw', 'config-pw']);
+        });
+
+        it('dedupes candidates that appear in multiple sources, preserving first occurrence', async () => {
+            sinon.stub(deviceManager, 'getDefaultPassword').returns('shared-pw');
+            const candidates = await callCollect(undefined, ['shared-pw', 'shared-pw']);
+            expect(candidates).to.deep.equal(['shared-pw']);
+        });
+
+        it('trims whitespace from candidates before deduping', async () => {
+            sinon.stub(deviceManager, 'getDefaultPassword').returns('  padded  ');
+            const candidates = await callCollect(undefined, ['padded', 'padded']);
+            expect(candidates).to.deep.equal(['padded']);
+        });
+
+        it('puts the cred-store password first when a serial number is known', async () => {
+            sinon.stub(deviceManager, 'getDefaultPassword').returns('default-pw');
+            await credentialStore.setPassword('SN-001', 'cred-store-pw');
+            const candidates = await callCollect('SN-001', ['result-pw', 'config-pw']);
+            expect(candidates).to.deep.equal(['cred-store-pw', 'default-pw', 'result-pw', 'config-pw']);
+        });
+
+        it('skips cred-store and settings-by-SN sources when the serial number is undefined', async () => {
+            await credentialStore.setPassword('SN-001', 'cred-store-pw');
+            const candidates = await callCollect(undefined, ['result-pw', 'config-pw']);
+            expect(candidates).to.not.include('cred-store-pw');
+        });
+
+        it('excludes variable placeholders even when wrapped in whitespace', async () => {
+            // eslint-disable-next-line no-template-curly-in-string
+            const candidates = await callCollect(undefined, ['  ${activeHostPassword}  ', '  ${promptForPassword}  ']);
+            expect(candidates).to.deep.equal([]);
+        });
+
+        it('places registered provider candidates after the cred store and before the default password', async () => {
+            sinon.stub(deviceManager, 'getDefaultPassword').returns('default-pw');
+            await credentialStore.setPassword('SN-001', 'cred-store-pw');
+            userInputManager.addPasswordCandidateProvider({
+                getPasswordCandidates: () => ['provider-pw-1', 'provider-pw-2']
+            });
+            const candidates = await callCollect('SN-001', ['extra-pw'], '1.2.3.4');
+            expect(candidates).to.deep.equal(['cred-store-pw', 'provider-pw-1', 'provider-pw-2', 'default-pw', 'extra-pw']);
+        });
+
+        it('passes the host and serial number through to providers and filters their empty/placeholder values', async () => {
+            const getPasswordCandidates = sinon.spy((_host: string | undefined, _serialNumber: string | undefined) => {
+                // eslint-disable-next-line no-template-curly-in-string
+                return [undefined, '', '${promptForPassword}', 'real-pw'];
+            });
+            userInputManager.addPasswordCandidateProvider({ getPasswordCandidates: getPasswordCandidates });
+            const candidates = await callCollect('SN-001', [], '1.2.3.4');
+            expect(candidates).to.deep.equal(['real-pw']);
+            expect(getPasswordCandidates.calledWith('1.2.3.4', 'SN-001')).to.be.true;
+        });
+
+        it('queries every registered provider in registration order', async () => {
+            userInputManager.addPasswordCandidateProvider({ getPasswordCandidates: () => ['first-provider-pw'] });
+            userInputManager.addPasswordCandidateProvider({ getPasswordCandidates: () => ['second-provider-pw'] });
+            const candidates = await callCollect(undefined, [], '1.2.3.4');
+            expect(candidates).to.deep.equal(['first-provider-pw', 'second-provider-pw']);
+        });
+    });
+
+    describe('resolveDevicePassword', () => {
+        beforeEach(async () => {
+            await credentialStore.clearAll();
+            vscode.context.workspaceState['_data'] = {};
+            sinon.stub(deviceManager, 'getDefaultPassword').returns(undefined);
+        });
+
+        it('returns the first candidate that validates ok and refreshes the existing cred-store entry', async () => {
+            await credentialStore.setPassword('SN-001', 'stored-pw');
+            sinon.stub(deviceManager, 'validateDevicePassword').resolves('ok');
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: 'SN-001' });
+
+            expect(resolution).to.deep.equal({ status: 'ok', password: 'stored-pw' });
+            expect(await credentialStore.getPassword('SN-001')).to.equal('stored-pw');
+        });
+
+        it('validates against the given packagePort', async () => {
+            const stub = sinon.stub(deviceManager, 'validateDevicePassword').resolves('ok');
+
+            await userInputManager.resolveDevicePassword({ device: { host: '127.0.0.1' }, serialNumber: 'SN-001', extraCandidates: ['some-pw'], packagePort: 8084 });
+
+            expect(stub.firstCall.args).to.eql([{ host: '127.0.0.1' }, 'some-pw', 8084]);
+        });
+
+        it('moves past bad-password candidates and uses the first accepted one', async () => {
+            const stub = sinon.stub(deviceManager, 'validateDevicePassword') as any;
+            stub.onCall(0).resolves('bad-password');
+            stub.onCall(1).resolves('ok');
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: 'SN-001', extraCandidates: ['rejected-pw', 'accepted-pw'] });
+
+            expect(resolution).to.deep.equal({ status: 'ok', password: 'accepted-pw' });
+            expect(stub.callCount).to.equal(2);
+        });
+
+        it('reports unreachable without prompting', async () => {
+            await credentialStore.setPassword('SN-001', 'stored-pw');
+            sinon.stub(deviceManager, 'validateDevicePassword').resolves('unreachable');
+            const promptStub = sinon.stub(userInputManager as any, 'promptForDevicePassword');
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: 'SN-001' });
+
+            expect(resolution).to.deep.equal({ status: 'unreachable' });
+            expect(promptStub.called).to.be.false;
+        });
+
+        it('prompts when every candidate is rejected, then accepts a typed password', async () => {
+            const stub = sinon.stub(deviceManager, 'validateDevicePassword') as any;
+            stub.onFirstCall().resolves('bad-password');
+            stub.onSecondCall().resolves('ok');
+            (sinon.stub(userInputManager as any, 'promptForDevicePassword') as any).resolves('typed-pw');
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: 'SN-001', extraCandidates: ['rejected-pw'] });
+
+            expect(resolution).to.deep.equal({ status: 'ok', password: 'typed-pw' });
+        });
+
+        it('re-prompts after a rejected typed password and reports cancelled when the user cancels', async () => {
+            const validateStub = sinon.stub(deviceManager, 'validateDevicePassword') as any;
+            validateStub.resolves('bad-password');
+            const promptStub = sinon.stub(userInputManager as any, 'promptForDevicePassword') as any;
+            promptStub.onCall(0).resolves('still-wrong');
+            promptStub.onCall(1).resolves(undefined);
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: undefined });
+
+            expect(resolution).to.deep.equal({ status: 'cancelled' });
+            expect(promptStub.callCount).to.equal(2);
+        });
+
+        it('does not seed the cred store when no entry exists for the serial', async () => {
+            sinon.stub(deviceManager, 'validateDevicePassword').resolves('ok');
+
+            const resolution = await userInputManager.resolveDevicePassword({ device: { host: '1.2.3.4' }, serialNumber: 'SN-NEW', extraCandidates: ['winning-pw'] });
+
+            expect(resolution).to.deep.equal({ status: 'ok', password: 'winning-pw' });
+            expect(await credentialStore.getPassword('SN-NEW')).to.be.undefined;
         });
     });
 });

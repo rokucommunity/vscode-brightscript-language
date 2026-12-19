@@ -6,6 +6,675 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+## [3.0.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/3.0.0...v3.0.1) - 2026-09-29
+### Added
+ - Add a Filtered Devices group to the devices view ([#914](https://github.com/rokucommunity/vscode-brightscript-language/pull/914))
+### Changed
+ - Expand startDebugSession telemetry ([#905](https://github.com/rokucommunity/vscode-brightscript-language/pull/905))
+ - upgrade to [roku-debug@0.24.5](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0245---2026-09-29). Notable changes since 0.24.4:
+     - Gate perfetto connectOnStart on tracing being enabled ([#425](https://github.com/rokucommunity/roku-debug/pull/425))
+ - upgrade to [roku-deploy@4.0.0-alpha.9](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#400-alpha9---2026-09-28). Notable changes since 4.0.0-alpha.8:
+     - Absorb the abort error when terminating a rejected ECP websocket ([#428](https://github.com/rokucommunity/roku-deploy/pull/428))
+### Fixed
+ - Fix the devices view Refresh action for LAN devices ([#915](https://github.com/rokucommunity/vscode-brightscript-language/pull/915))
+
+
+
+## [3.0.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.69.3...v3.0.0) - 2026-09-23
+### Added
+ - RSG 2.0 SDK support ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - Debug TypeScript apps directly: breakpoints, stepping, and variables in your `.ts`/`.tsx` sources ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - Solid Devtools panel: live component tree, props/signals/memos inspector, search, and a perf overlay. Pops out into its own editor tab ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - TypeScript debugging against Roku Cloud Emulator devices ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - `waitForJsDebugger` launch option holds app startup until the JS debugger attaches, so startup breakpoints hit ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - `tsPath` launch option overrides the manifest `ts_path` bundle the JS debugger attaches to, including per component library ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - Devices and passwords from `.roku/roku-dev-config.json`, lease files, and `RK_DEVICE_*`/`ROKU_DEV_*` env vars are picked up automatically ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - `roku-config.ts` projects are discovered in the Roku Projects view, with a generated build task and launch config ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+ - `brightscript.debug.jsPathTrace` setting for diagnosing TypeScript breakpoint and source path issues ([#906](https://github.com/rokucommunity/vscode-brightscript-language/pull/906))
+### Changed
+ - Display device type icons on the cloud emulator video tab ([#904](https://github.com/rokucommunity/vscode-brightscript-language/pull/904))
+ - Made the refresh device command less prominent ([#902](https://github.com/rokucommunity/vscode-brightscript-language/pull/902))
+ - upgrade to [brighterscript@0.73.5](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0735---2026-09-15). Notable changes since 0.73.3:
+     - Fix crash stripping sourceMappingURL comment from non-transpiled files ([#1821](https://github.com/rokucommunity/brighterscript/pull/1821))
+     - Tolerate older BrsTranspileState in continue back-transpile ([#1812](https://github.com/rokucommunity/brighterscript/pull/1812))
+     - Security enhancements ([#1804](https://github.com/rokucommunity/brighterscript/pull/1804), [#1805](https://github.com/rokucommunity/brighterscript/pull/1805))
+     - Locate the super() call when injecting field initializers ([#1803](https://github.com/rokucommunity/brighterscript/pull/1803))
+### Fixed
+ - Missing Debug Roku Project option in the editor tab context menu ([#903](https://github.com/rokucommunity/vscode-brightscript-language/pull/903))
+### Removed
+ - Roku Cloud Emulator no longer hidden behind an experimental user setting ([#907](https://github.com/rokucommunity/vscode-brightscript-language/pull/907))
+
+
+
+## [2.69.3](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.69.2...v2.69.3) - 2026-09-18
+### Added
+ - Add RCE perfetto support ([#900](https://github.com/rokucommunity/vscode-brightscript-language/pull/900))
+### Changed
+ - updated the RCE activity bar icon ([#899](https://github.com/rokucommunity/vscode-brightscript-language/pull/899))
+ - upgrade to [roku-debug@0.24.4](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0244---2026-09-18). Notable changes since 0.24.3:
+     - Route perfetto tracing through roku-deploy's ECP websocket ([#423](https://github.com/rokucommunity/roku-debug/pull/423))
+     - Security enhancements ([#419](https://github.com/rokucommunity/roku-debug/pull/419))
+ - upgrade to [roku-deploy@4.0.0-alpha.8](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#400-alpha8---2026-09-18). Notable changes since 4.0.0-alpha.6:
+     - Security enhancements ([#422](https://github.com/rokucommunity/roku-deploy/pull/422))
+     - Add ECP websocket support and perfetto tracing wrappers ([#419](https://github.com/rokucommunity/roku-deploy/pull/419))
+ - upgrade to [roku-test-automation@3.0.0-alpha.4](https://github.com/rokucommunity/roku-test-automation/blob/master/CHANGELOG.md#300-alpha4---2026-09-18). Notable changes since 3.0.0-alpha.3:
+     - Upgrade roku-deploy to 4.0.0-alpha.8 ([#191](https://github.com/rokucommunity/roku-test-automation/pull/191))
+     - Security enhancements ([#190](https://github.com/rokucommunity/roku-test-automation/pull/190))
+### Fixed
+ - Fix stale Start Device button when device is started externally ([#898](https://github.com/rokucommunity/vscode-brightscript-language/pull/898))
+
+
+
+## [2.69.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.69.1...v2.69.2) - 2026-09-15
+### Changed
+ - RCE device management UI and stream view UI rework ([#895](https://github.com/rokucommunity/vscode-brightscript-language/pull/895))
+
+
+
+## [2.69.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.69.0...v2.69.1) - 2026-09-10
+### Changed
+ - Security enhancements ([#887](https://github.com/rokucommunity/vscode-brightscript-language/pull/887), [#890](https://github.com/rokucommunity/vscode-brightscript-language/pull/890), [#891](https://github.com/rokucommunity/vscode-brightscript-language/pull/891), [#892](https://github.com/rokucommunity/vscode-brightscript-language/pull/892), [#888](https://github.com/rokucommunity/vscode-brightscript-language/pull/888))
+ - Harden webview panel lifecycle and restore panels across window reloads ([#886](https://github.com/rokucommunity/vscode-brightscript-language/pull/886))
+ - upgrade to [@rokucommunity/logger@0.4.2](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#042---2026-09-02). Notable changes since 0.4.1:
+     - Security enhancements ([#38](https://github.com/rokucommunity/logger/pull/38), [#39](https://github.com/rokucommunity/logger/pull/39))
+ - upgrade to [brighterscript@0.73.3](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0733---2026-09-09). Notable changes since 0.73.0:
+     - Modifies default max worker thread logic to be only as much as memory allows ([#1798](https://github.com/rokucommunity/brighterscript/pull/1798))
+     - Security enhancements ([#1763](https://github.com/rokucommunity/brighterscript/pull/1763), [#1764](https://github.com/rokucommunity/brighterscript/pull/1764), [#1766](https://github.com/rokucommunity/brighterscript/pull/1766), [#1773](https://github.com/rokucommunity/brighterscript/pull/1773), [#1774](https://github.com/rokucommunity/brighterscript/pull/1774), [#1775](https://github.com/rokucommunity/brighterscript/pull/1775), [#1782](https://github.com/rokucommunity/brighterscript/pull/1782), [#1796](https://github.com/rokucommunity/brighterscript/pull/1796))
+     - Better error message for wrong-cased XML tags ([#1793](https://github.com/rokucommunity/brighterscript/pull/1793))
+     - Add generic go-to-definition for file path strings in BRS/BS/XML files ([#1648](https://github.com/rokucommunity/brighterscript/pull/1648))
+     - Fix duplicate and crashing "find all references" results ([#1791](https://github.com/rokucommunity/brighterscript/pull/1791))
+     - Fix nested curly braces in template strings ([#1539](https://github.com/rokucommunity/brighterscript/pull/1539))
+     - Recognize regex literals after `${` and `,` ([#1789](https://github.com/rokucommunity/brighterscript/pull/1789))
+     - Reduce per-Token lexer allocation to cut GC pressure while editing ([#1712](https://github.com/rokucommunity/brighterscript/pull/1712))
+     - Keep synthesized Tokens on the lexer's hidden class ([#1781](https://github.com/rokucommunity/brighterscript/pull/1781))
+     - Report mismatched XML element pairs ([#1746](https://github.com/rokucommunity/brighterscript/pull/1746))
+     - Add <field> and <function> completions in xml interfaces ([#1748](https://github.com/rokucommunity/brighterscript/pull/1748))
+     - Cap LSP worker thread pool to fix memory scaling with project count ([#1776](https://github.com/rokucommunity/brighterscript/pull/1776))
+     - Add warning for function names that exceed the truncation limit ([#1777](https://github.com/rokucommunity/brighterscript/pull/1777))
+     - Add SceneGraph XML element and attribute completions ([#1741](https://github.com/rokucommunity/brighterscript/pull/1741))
+ - upgrade to [brighterscript-formatter@1.8.3](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#183---2026-09-09). Notable changes since 1.8.1:
+     - Security enhancements ([#155](https://github.com/rokucommunity/brighterscript-formatter/pull/155), [#157](https://github.com/rokucommunity/brighterscript-formatter/pull/157))
+ - upgrade to [roku-debug@0.24.3](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0243---2026-09-09). Notable changes since 0.24.1:
+     - Security enhancements ([#412](https://github.com/rokucommunity/roku-debug/pull/412), [#414](https://github.com/rokucommunity/roku-debug/pull/414), [#417](https://github.com/rokucommunity/roku-debug/pull/417))
+     - Replace postman-request with needle ([#415](https://github.com/rokucommunity/roku-debug/pull/415))
+ - upgrade to [roku-test-automation@3.0.0-alpha.3](https://github.com/rokucommunity/roku-test-automation/blob/master/CHANGELOG.md#300-alpha3---2026-09-09). Notable changes since 3.0.0-alpha.1:
+     - Security enhancements ([#183](https://github.com/rokucommunity/roku-test-automation/pull/183), [#186](https://github.com/rokucommunity/roku-test-automation/pull/186), [#188](https://github.com/rokucommunity/roku-test-automation/pull/188))
+
+
+
+## [2.69.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.68.0...v2.69.0) - 2026-08-28
+### Added
+ - Support Roku Cloud Emulator devices in the RDB webviews and REPL ([#881](https://github.com/rokucommunity/vscode-brightscript-language/pull/881))
+### Changed
+ - chore: Add roku-test-automation to local dev scripts and workspace ([#880](https://github.com/rokucommunity/vscode-brightscript-language/pull/880))
+ - Security enhancements ([#879](https://github.com/rokucommunity/vscode-brightscript-language/pull/879))
+ - upgrade to [roku-debug@0.24.1](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0241---2026-08-28). Notable changes since 0.24.0:
+     - Fix debug session dying after a fragmented handshake ([#410](https://github.com/rokucommunity/roku-debug/pull/410))
+ - upgrade to [roku-deploy@4.0.0-alpha.5](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#400-alpha5---2026-08-28). Notable changes since 4.0.0-alpha.3:
+     - Fix pkg download corruption on RCE devices ([#382](https://github.com/rokucommunity/roku-deploy/pull/382))
+     - Tag RCE 502 upgrade rejections as ECONNREFUSED ([#376](https://github.com/rokucommunity/roku-deploy/pull/376))
+     - Encode remote keys when building ECP URLs ([#375](https://github.com/rokucommunity/roku-deploy/pull/375))
+     - Include response headers in EcpResult ([#373](https://github.com/rokucommunity/roku-deploy/pull/373))
+ - upgrade to [roku-test-automation@3.0.0-alpha.1](https://github.com/rokucommunity/roku-test-automation/blob/master/CHANGELOG.md#300-alpha1---2026-08-28). Notable changes since 2.2.2:
+     - Roku Cloud Emulator (RCE) device support ([#177](https://github.com/rokucommunity/roku-test-automation/pull/177))
+     - Remove appUI base now that we can get proper key paths during initial app-ui retrieval ([#156](https://github.com/rokucommunity/roku-test-automation/pull/156))
+### Fixed
+ - Fix RCE auto-connect after sideload failing config validation ([#883](https://github.com/rokucommunity/vscode-brightscript-language/pull/883))
+ - Fix flakey device view reconnect tests ([#876](https://github.com/rokucommunity/vscode-brightscript-language/pull/876))
+ - Carry the picked device config through the rekey and package flows ([#875](https://github.com/rokucommunity/vscode-brightscript-language/pull/875))
+ - Add Closed Beta badge to the Cloud Emulator disclaimer ([#873](https://github.com/rokucommunity/vscode-brightscript-language/pull/873))
+
+
+
+## [2.68.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.67.3...v2.68.0) - 2026-08-07
+### Changed
+ - Experimental Roku Cloud Emulator support ([#861](https://github.com/rokucommunity/vscode-brightscript-language/pull/861))
+ - Migrate to roku-deploy v4 ([#860](https://github.com/rokucommunity/vscode-brightscript-language/pull/860))
+ - upgrade to [roku-debug@0.24.0](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0240---2026-08-07). Notable changes since 0.23.16:
+     - Roku Cloud Emulator support ([#399](https://github.com/rokucommunity/roku-debug/pull/399))
+     - Migrate to roku-deploy v4 ([#398](https://github.com/rokucommunity/roku-debug/pull/398))
+     - Failed to apply breakpoints in component libraries ([#406](https://github.com/rokucommunity/roku-debug/pull/406))
+     - Fix `libary` statement complib postfixes ([#323](https://github.com/rokucommunity/roku-debug/pull/323))
+     - Better ECP limited messaging ([#397](https://github.com/rokucommunity/roku-debug/pull/397))
+     - Make perfettoManager action calls null-safe ([#390](https://github.com/rokucommunity/roku-debug/pull/390))
+ - upgrade to [roku-deploy@4.0.0-alpha.3](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#400-alpha3---2026-08-07). Notable changes since 3.17.7:
+     - Roku Cloud Emulator support ([#331](https://github.com/rokucommunity/roku-deploy/pull/331))
+     - Unified device option ([#323](https://github.com/rokucommunity/roku-deploy/pull/323))
+     - Enhanced logging levels ([#168](https://github.com/rokucommunity/roku-deploy/pull/168))
+
+
+
+## [2.67.3](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.67.2...v2.67.3) - 2026-07-13
+### Added
+ - Indicator for the active device in the Devices panel ([#856](https://github.com/rokucommunity/vscode-brightscript-language/pull/856))
+### Changed
+ - Add device commands to Devices panel right-click context menu and nested device info ([#853](https://github.com/rokucommunity/vscode-brightscript-language/pull/853))
+ - Persist active device by serial number and re-resolve its IP across reloads ([#854](https://github.com/rokucommunity/vscode-brightscript-language/pull/854))
+### Fixed
+ - upgrade to [@rokucommunity/logger@0.4.1](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#041---2026-07-10). Notable changes since 0.4.0:
+     - Serialize Error.cause (recursively) when logging ([#33](https://github.com/rokucommunity/logger/pull/33))
+ - Nested namespace display and nesting in outline ([#848](https://github.com/rokucommunity/vscode-brightscript-language/pull/848))
+
+
+
+## [2.67.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.67.1...v2.67.2) - 2026-07-07
+### Changed
+ - upgrade to [roku-debug@0.23.16](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02316---2026-07-07). Notable changes since 0.23.15:
+     - Improve ECP access mode error messages with step-by-step navigation ([#386](https://github.com/rokucommunity/roku-debug/pull/386))
+### Fixed
+ - Crash related to move dayjs missing as prod dependency ([#850](https://github.com/rokucommunity/vscode-brightscript-language/pull/850))
+
+
+
+## [2.67.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.67.0...v2.67.1) - 2026-07-06
+### Changed
+ - Reuse probed device-info for launch and host selection ([#839](https://github.com/rokucommunity/vscode-brightscript-language/pull/839))
+ - Make .env file optional and support loading system env vars ([#842](https://github.com/rokucommunity/vscode-brightscript-language/pull/842))
+ - upgrade to [brighterscript-formatter@1.8.1](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#181---2026-06-30). Notable changes since 1.8.0:
+     - Fix de-indent of multi-line call continuation lines ending with a closing paren ([#147](https://github.com/rokucommunity/brighterscript-formatter/pull/147))
+ - upgrade to [roku-debug@0.23.15](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02315---2026-07-06). Notable changes since 0.23.14:
+     - Accept device-info in the launch config to skip the device-info request ([#381](https://github.com/rokucommunity/roku-debug/pull/381))
+     - Prevent orphaned debug adapter after client disconnect ([#383](https://github.com/rokucommunity/roku-debug/pull/383))
+ - upgrade to [roku-deploy@3.17.7](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3177---2026-07-06). Notable changes since 3.17.6:
+     - Fix: potential crash in normalizeDeviceInfoFieldValue when supplied non-string values ([#301](https://github.com/rokucommunity/roku-deploy/pull/301))
+
+
+## [2.67.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.66.4...v2.67.0) - 2026-06-29
+### Added
+ - `enablePostfix` option to component library launch schema ([#832](https://github.com/rokucommunity/vscode-brightscript-language/pull/832))
+ - `restart device` and `software update` commands ([#829](https://github.com/rokucommunity/vscode-brightscript-language/pull/829))
+### Changed
+ - Reduced unnecessary production dependencies
+ - Advertise processStagingDir capability and handle the reverse request ([#826](https://github.com/rokucommunity/vscode-brightscript-language/pull/826))
+### Fixed
+ - Show an empty-state for empty Perfetto trace files ([#831](https://github.com/rokucommunity/vscode-brightscript-language/pull/831))
+ - upgrade to [@rokucommunity/logger@0.4.0](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#040---2026-06-29).
+ - upgrade to [brighterscript@0.73.0](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0730---2026-06-29). Notable changes since 0.72.5:
+     - Validate eval/rsg_version against firmware lifecycle ([#1698](https://github.com/rokucommunity/brighterscript/pull/1698))
+     - Reduced unessisary unnecessary production dependencies ([#1735](https://github.com/rokucommunity/brighterscript/pull/1735)) ([#1736](https://github.com/rokucommunity/brighterscript/pull/1736)) ([#1737](https://github.com/rokucommunity/brighterscript/pull/1737))
+ - upgrade to [brighterscript-formatter@1.8.0](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#180---2026-06-29). Notable changes since 1.7.27:
+     - Add forLoopTerminator option and fix bogus next handling ([#130](https://github.com/rokucommunity/brighterscript-formatter/pull/130))
+     - Fix multi-line indentation regression from 1.7.28 (#143) ([#145](https://github.com/rokucommunity/brighterscript-formatter/pull/145))
+     - Multi-line Function parameters ([#140](https://github.com/rokucommunity/brighterscript-formatter/pull/140))
+ - upgrade to [roku-debug@0.23.14](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02314---2026-06-29). Notable changes since 0.23.12:
+     - Improve debug console completions ([#376](https://github.com/rokucommunity/roku-debug/pull/376))
+     - Per-component-library option to disable file postfixing ([#378](https://github.com/rokucommunity/roku-debug/pull/378))
+     - Report empty Perfetto trace files on stop ([#377](https://github.com/rokucommunity/roku-debug/pull/377))
+     - Fix telnet rendezvous status detection for fallback activation ([#371](https://github.com/rokucommunity/roku-debug/pull/371))
+     - Reduced ~30s delay when stopping a Perfetto recording and it being opened ([#373](https://github.com/rokucommunity/roku-debug/pull/373))
+     - Add processStagingDir reverse request support ([#366](https://github.com/rokucommunity/roku-debug/pull/366))
+ - upgrade to [roku-test-automation@2.2.2](https://github.com/rokucommunity/roku-test-automation/blob/master/CHANGELOG.md#222---2026-03-26). Notable changes since 2.2.1:
+     - AA stack overflow fix ([89c59e1](https://github.com/rokucommunity/roku-test-automation/commit/89c59e1))
+### Fixed
+ - Fix boolean field toggles in SceneGraph Inspector node detail page ([#835](https://github.com/rokucommunity/vscode-brightscript-language/pull/835))
+
+
+
+## [2.66.4](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.66.3...v2.66.4) - 2026-06-10
+### Changed
+ - upgrade to [@rokucommunity/logger@0.3.13](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#0313---2026-06-08). Notable changes since 0.3.12:
+     - Security enhancments
+ - upgrade to [brighterscript@0.72.5](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0725---2026-06-10). Notable changes since 0.72.3:
+     - Security enhancments
+ - upgrade to [brighterscript-formatter@1.7.27](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1727---2026-06-10). Notable changes since 1.7.26:
+     - Security enhancments
+ - upgrade to [roku-debug@0.23.12](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02312---2026-06-10). Notable changes since 0.23.10:
+     - Enhanced thread names ([#303](https://github.com/rokucommunity/roku-debug/pull/303))
+     - Log Perfetto availability and notify user when device firmware is below the minimum requirement ([#354](https://github.com/rokucommunity/roku-debug/pull/354))
+     - Validate breakpoint valid file types ([#317](https://github.com/rokucommunity/roku-debug/pull/317))
+ - upgrade to [roku-deploy@3.17.6](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3176---2026-06-04). Notable changes since 3.17.4:
+     - Fix case-insensitive matching for absolute `files.src` glob patterns on case-insensitive file systems ([#279](https://github.com/rokucommunity/roku-deploy/pull/279))
+     - Preserve `!` glob-negation prefix in standardizePath ([#277](https://github.com/rokucommunity/roku-deploy/pull/277))
+     - Security enhancments
+### Fixed
+ - Skip link-local addresses in network change detection logic ([#821](https://github.com/rokucommunity/vscode-brightscript-language/pull/821))
+ - Fix string interpolation in error message when unable to run a task ([#822](https://github.com/rokucommunity/vscode-brightscript-language/pull/822))
+
+
+
+## [2.66.3](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.66.2...v2.66.3) - 2026-05-28
+### Fixed
+ - profilling buttons not displaying
+ - upgrade to [roku-debug@0.23.10](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02310---2026-05-28). Notable changes since 0.23.9:
+     - perfetto and heap snapshots avalability events not firing ([#362](https://github.com/rokucommunity/roku-debug/pull/362))
+
+
+
+## [2.66.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.66.1...v2.66.2) - 2026-05-27
+### Changed
+ - Security enhancements ([#813](https://github.com/rokucommunity/vscode-brightscript-language/pull/813))
+ - upgrade to [brighterscript@0.72.3](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0723---2026-05-27). Notable changes since 0.72.2:
+     - Added parameter name inlay hints ([#1703](https://github.com/rokucommunity/brighterscript/pull/1703))
+ - upgrade to [roku-debug@0.23.9](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0239---2026-05-27). Notable changes since 0.23.8:
+     - stale suspend/runtime-error events when debugger is no longer paused ([#356](https://github.com/rokucommunity/roku-debug/pull/356))
+     - pressHomeButton crash in disconnectRequest ([#358](https://github.com/rokucommunity/roku-debug/pull/358))
+     - crash related to  missing client when syncing breakpoints with device ([#357](https://github.com/rokucommunity/roku-debug/pull/357))
+
+
+
+## [2.66.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.66.0...v2.66.1) - 2026-05-26
+### Fixed
+ - Webview panels such as the SceneGraph Inspector not rendering ([#808](https://github.com/rokucommunity/vscode-brightscript-language/pull/808))
+
+
+
+## [2.66.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.65.0...v2.66.0) - 2026-05-22
+### Added
+ - Add filter dropdown to the Devices view ([#790](https://github.com/rokucommunity/vscode-brightscript-language/pull/790))
+ - Support bsconfig*.json suffixes for JSON schema validation ([#792](https://github.com/rokucommunity/vscode-brightscript-language/pull/792))
+### Changed
+ - Rewrite Registry View ([#784](https://github.com/rokucommunity/vscode-brightscript-language/pull/784))
+ - Display device state icons in device tree ([#799](https://github.com/rokucommunity/vscode-brightscript-language/pull/799))
+ - Get device-info when cached device IP doesn't match requested device ([#783](https://github.com/rokucommunity/vscode-brightscript-language/pull/783))
+ - Force-terminate dev channel on restartDevApplication ([#788](https://github.com/rokucommunity/vscode-brightscript-language/pull/788))
+ - Update device display name logic ([#796](https://github.com/rokucommunity/vscode-brightscript-language/pull/796))
+ - chore: Add `security-audit-required` gated job to security audit workflow ([#800](https://github.com/rokucommunity/vscode-brightscript-language/pull/800))
+ - Security enhancements ([#794](https://github.com/rokucommunity/vscode-brightscript-language/pull/794), [#804](https://github.com/rokucommunity/vscode-brightscript-language/pull/804)) 
+ - upgrade to [@rokucommunity/logger@0.3.12](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#0312---2026-05-19). Notable changes since 0.3.11:
+     - Security enhancements ([#17](https://github.com/rokucommunity/logger/pull/17))
+ - upgrade to [brighterscript@0.72.2](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0722---2026-05-19). Notable changes since 0.72.1:
+     - Security enhancements ([#1714](https://github.com/rokucommunity/brighterscript/pull/1714))
+ - upgrade to [brighterscript-formatter@1.7.26](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1726---2026-05-19). Notable changes since 1.7.25:
+     - Security enhancements ([#133](https://github.com/rokucommunity/brighterscript-formatter/pull/133))
+ - upgrade to [roku-debug@0.23.8](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0238---2026-05-19). Notable changes since 0.23.7:
+     - Security enhancements ([#350](https://github.com/rokucommunity/roku-debug/pull/350))
+     - Fix TelnetAdapter crash when methods are called after destroy ([#349](https://github.com/rokucommunity/roku-debug/pull/349))
+     - Fix deferred capability handling for exception breakpoints ([#342](https://github.com/rokucommunity/roku-debug/pull/342))
+     - Fixes bug on windows with rdb file copying ([#343](https://github.com/rokucommunity/roku-debug/pull/343))
+     - Inject breakpoint STOPs after InitializedEvent ([#340](https://github.com/rokucommunity/roku-debug/pull/340))
+     - Fix sourcemap race in preprocessStagingFiles ([#339](https://github.com/rokucommunity/roku-debug/pull/339))
+     - Defer DAP capabilities and InitializedEvent until after adapter connects ([#328](https://github.com/rokucommunity/roku-debug/pull/328))
+ - upgrade to [roku-deploy@3.17.4](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3174---2026-05-19). Notable changes since 3.17.2:
+     - npm audit fixes ([#263](https://github.com/rokucommunity/roku-deploy/pull/263))
+     - Add `autoLaunch` option to control `dev_autolaunch` on sideload ([#261](https://github.com/rokucommunity/roku-deploy/pull/261))
+### Fixed
+ - Resolve SSDP devices that have no cache entry when focused ([#797](https://github.com/rokucommunity/vscode-brightscript-language/pull/797))
+ - Device Picker shows device icons instead of pending ([#791](https://github.com/rokucommunity/vscode-brightscript-language/pull/791))
+ 
+
+
+## [2.65.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.64.0...v2.65.0) - 2026-05-12
+### Added
+ - Add ManifestProjectProvider for Roku channel detection ([#780](https://github.com/rokucommunity/vscode-brightscript-language/pull/780))
+ - Add restartDevApplication command ([#782](https://github.com/rokucommunity/vscode-brightscript-language/pull/782))
+### Changed
+ - Configured device bug fixes ([#747](https://github.com/rokucommunity/vscode-brightscript-language/pull/747))
+ - Suppress device-online notifications for routine Roku heartbeats ([#778](https://github.com/rokucommunity/vscode-brightscript-language/pull/778))
+ - Document bs:disable / bs:enable block directives and suppression quick fixes ([#779](https://github.com/rokucommunity/vscode-brightscript-language/pull/779))
+ - upgrade to [brighterscript@0.72.1](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0721---2026-05-11). Notable changes since 0.72.0:
+     - Recover from mismatched loop terminators with quick fixes ([#1696](https://github.com/rokucommunity/brighterscript/pull/1696))
+     - Add diagnosticReporter config option ([#1701](https://github.com/rokucommunity/brighterscript/pull/1701))
+     - Diagnose reserved BrightScript builtins used as values ([#1697](https://github.com/rokucommunity/brighterscript/pull/1697))
+     - Add bs:disable / bs:enable block directives and diagnostic suppression quick fixes ([#1699](https://github.com/rokucommunity/brighterscript/pull/1699))
+     - feat: add `validate` bsconfig flag to skip validation phase ([#1687](https://github.com/rokucommunity/brighterscript/pull/1687))
+     - feat: allow line continuation in .brs files when minFirmwareVersion >= 15.3 ([#1693](https://github.com/rokucommunity/brighterscript/pull/1693))
+     - Reload projects when manifest file changes ([#1700](https://github.com/rokucommunity/brighterscript/pull/1700))
+     - Set up Copilot coding agent instructions ([#1695](https://github.com/rokucommunity/brighterscript/pull/1695))
+ - upgrade to [brighterscript-formatter@1.7.25](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1725---2026-05-11). Notable changes since 1.7.24:
+ - upgrade to [roku-debug@0.23.7](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0237---2026-05-11). Notable changes since 0.23.6:
+     - Bump ip-address from 10.1.0 to 10.2.0 ([#336](https://github.com/rokucommunity/roku-debug/pull/336))
+ - upgrade to [roku-deploy@3.17.2](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3172---2026-05-05). Notable changes since 3.17.1:
+     - Expanded the default files array to include the locale folder ([#237](https://github.com/rokucommunity/roku-deploy/pull/237))
+
+
+
+## [2.64.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.7...v2.64.0) - 2026-04-30
+### Added
+ - Auto-discover Roku projects and generate debug configs ([#761](https://github.com/rokucommunity/vscode-brightscript-language/pull/761))
+ - Support setting a default device password ([#764](https://github.com/rokucommunity/vscode-brightscript-language/pull/764))
+### Changed
+ - Auto-update imports in brs|bs|xml when files are renamed ([#776](https://github.com/rokucommunity/vscode-brightscript-language/pull/776))
+ - Device credentials refactor: SN-keyed passwords and smart resolution ([#772](https://github.com/rokucommunity/vscode-brightscript-language/pull/772))
+ - Only keep most recent IP address per serial per network ([#770](https://github.com/rokucommunity/vscode-brightscript-language/pull/770))
+ - defaultDevicePassword scoped only to global settings ([#771](https://github.com/rokucommunity/vscode-brightscript-language/pull/771))
+ - Prefer active device for ${promptForHost}, fall back to picker ([#765](https://github.com/rokucommunity/vscode-brightscript-language/pull/765))
+ - Skip health checks when opening device picker ([#757](https://github.com/rokucommunity/vscode-brightscript-language/pull/757))
+ - upgrade to [brighterscript@0.72.0](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0720---2026-04-30). Notable changes since 0.71.1:
+     - Add `relativeSourceMaps` option for portable sourcemaps ([#1624](https://github.com/rokucommunity/brighterscript/pull/1624))
+     - Auto-update imports when files are renamed ([#1688](https://github.com/rokucommunity/brighterscript/pull/1688))
+     - Support `minFirmwareVersion` in bsconfig.json ([#1678](https://github.com/rokucommunity/brighterscript/pull/1678))
+     - added source fix all code action support ([#1659](https://github.com/rokucommunity/brighterscript/pull/1659))
+     - Limit project activation concurrency ([#1627](https://github.com/rokucommunity/brighterscript/pull/1627))
+     - Share per-file namespace data via lazy ScopeNamespaceLookup view ([#1684](https://github.com/rokucommunity/brighterscript/pull/1684))
+     - Lazy-allocate NamespaceContainer's optional fields ([#1683](https://github.com/rokucommunity/brighterscript/pull/1683))
+     - Share BscSymbol references in SymbolTable.mergeSymbolTable ([#1682](https://github.com/rokucommunity/brighterscript/pull/1682))
+     - Chain prebuild sourcemaps through BrighterScript transpile ([#1676](https://github.com/rokucommunity/brighterscript/pull/1676))
+     - added selection range provider support to lsp capabilities ([#1657](https://github.com/rokucommunity/brighterscript/pull/1657))
+     - Report const cycle diagnostic per node to match class convention ([#1681](https://github.com/rokucommunity/brighterscript/pull/1681))
+     - add: Support line continuation ([#1667](https://github.com/rokucommunity/brighterscript/pull/1667))
+     - Fix cross-file const inlining and flag const cycles ([#1680](https://github.com/rokucommunity/brighterscript/pull/1680))
+ - upgrade to [brighterscript-formatter@1.7.24](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1724---2026-04-30). Notable changes since 1.7.23:
+ - upgrade to [roku-debug@0.23.6](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0236---2026-04-30). Notable changes since 0.23.5:
+     - Fix breakpoint injection breaking sourcemap chain for .bs files ([#333](https://github.com/rokucommunity/roku-debug/pull/333))
+     - Increase app-ready timeout to 60 seconds for slow Roku launches ([#334](https://github.com/rokucommunity/roku-debug/pull/334))
+ - upgrade to [roku-deploy@3.17.1](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3171---2026-04-27). Notable changes since 3.16.5:
+     - Fix crash when loading roku-deploy on node < 18 ([#256](https://github.com/rokucommunity/roku-deploy/pull/256))
+     - feat: add RokuDeploy.validateDeveloperPassword ([#252](https://github.com/rokucommunity/roku-deploy/pull/252))
+### Fixed
+ - Fix getIpForSerial fallback to select most recently updated IP across networks ([#769](https://github.com/rokucommunity/vscode-brightscript-language/pull/769))
+ - Fix network change detection on wake from sleep ([#760](https://github.com/rokucommunity/vscode-brightscript-language/pull/760))
+
+
+
+## [2.63.7](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.6...v2.63.7) - 2026-04-14
+### Changed
+ - upgrade to [brighterscript@0.71.1](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0711---2026-04-14). Notable changes since 0.71.0:
+ - upgrade to [brighterscript-formatter@1.7.23](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1723---2026-04-14). Notable changes since 1.7.22:
+ - upgrade to [roku-debug@0.23.5](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0235---2026-04-14). Notable changes since 0.23.3:
+     - Fix sourcemap comments ([#327](https://github.com/rokucommunity/roku-debug/pull/327))
+     - Avoid monkey-patching roku-deploy's getFiles function ([#329](https://github.com/rokucommunity/roku-debug/pull/329))
+     - Fix sourcemap staging bugs when maps are from different depth than staging dir ([#308](https://github.com/rokucommunity/roku-debug/pull/308))
+     - Handle THREAD_DETACHED gracefully and show [unavailable] for inaccessible threads ([#324](https://github.com/rokucommunity/roku-debug/pull/324))
+     - Resolve relative source maps and honor sourceRoot ([#307](https://github.com/rokucommunity/roku-debug/pull/307))
+ - upgrade to [roku-deploy@3.16.5](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3165---2026-04-13). Notable changes since 3.16.3:
+     - Resolve files array staging option ([#249](https://github.com/rokucommunity/roku-deploy/pull/249))
+     - Fix `zipFolder` bug that wasn't properly handling absolute stagingDir path ([#245](https://github.com/rokucommunity/roku-deploy/pull/245))
+
+
+
+## [2.63.6](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.5...v2.63.6) - 2026-04-10
+### Changed
+ - rolled back changes in 2.62.5 causing sideloading issues ([#753](https://github.com/rokucommunity/vscode-brightscript-language/pull/753))
+ - downgrade from 0.23.4 to [roku-debug@0.23.3](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0233---2026-04-01).
+ - downgrade from 3.16.4 to [roku-deploy@3.16.3](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3163---2026-03-24).
+
+
+
+## [2.63.5](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.4...v2.63.5) - 2026-04-10
+### Fixed
+ - upgrade to [roku-debug@0.23.4](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0234---2026-04-07). Notable changes since 0.23.3:
+     - Fix sourcemap staging bugs when maps are from different depth than staging dir ([#308](https://github.com/rokucommunity/roku-debug/pull/308))
+     - Handle THREAD_DETACHED gracefully and show [unavailable] for inaccessible threads ([#324](https://github.com/rokucommunity/roku-debug/pull/324))
+     - Resolve relative source maps and honor sourceRoot ([#307](https://github.com/rokucommunity/roku-debug/pull/307))
+ - upgrade to [roku-deploy@3.16.4](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3164---2026-04-07). Notable changes since 3.16.3:
+     - Fix `zipFolder` bug that wasn't properly handling absolute stagingDir path ([#245](https://github.com/rokucommunity/roku-deploy/pull/245))
+
+
+
+## [2.63.4](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.3...v2.63.4) - 2026-04-02
+### Changed
+ - Support hand curated device lists ([#709](https://github.com/rokucommunity/vscode-brightscript-language/pull/709))
+
+
+
+## [2.63.3](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.2...v2.63.3) - 2026-04-01
+### Fixed
+ - upgrade to [roku-debug@0.23.3](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0233---2026-04-01). Notable changes since 0.23.2:
+     - Respect client line and col numbers for stack frames and compile errors ([#309](https://github.com/rokucommunity/roku-debug/pull/309))
+     - Crash when socket errors after a successful connection is established ([#321](https://github.com/rokucommunity/roku-debug/pull/321))
+
+
+
+## [2.63.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.1...v2.63.2) - 2026-04-01
+### Added
+ - Button to toggle device discovery in device panel and device quick picker ([#723](https://github.com/rokucommunity/vscode-brightscript-language/pull/723))
+ - BrightScript syntax highlighting for CDATA blocks in Roku XML files ([#729](https://github.com/rokucommunity/vscode-brightscript-language/pull/729))
+### Changed
+ - Populate additionalInfo fields in DAP crash issue reporter ([#735](https://github.com/rokucommunity/vscode-brightscript-language/pull/735))
+ - upgrade to [roku-debug@0.23.2](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0232---2026-04-01). Notable changes since 0.23.1:
+     - AdditionalInfo to ProcessCrashEvent ([#319](https://github.com/rokucommunity/roku-debug/pull/319))
+     - Thread detached visulization ([#306](https://github.com/rokucommunity/roku-debug/pull/306))
+### Fixed
+ - Errors in extension host output ([#727](https://github.com/rokucommunity/vscode-brightscript-language/pull/727))
+ - Make the host picker less squishy ([#731](https://github.com/rokucommunity/vscode-brightscript-language/pull/731))
+ - Crash in debugger in _syncBreakpoints when client is undefined ([#316](https://github.com/rokucommunity/roku-debug/pull/316))
+
+
+## [2.63.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.63.0...v2.63.1) - 2026-03-27
+### Changed
+ - Upgrade to [brighterscript@0.71.0](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0710---2026-03-27). Notable changes since 0.70.4:
+     - More quick fixes ([#1662](https://github.com/rokucommunity/brighterscript/pull/1662))
+     - Small perf improvements ([#1663](https://github.com/rokucommunity/brighterscript/pull/1663))
+     - Add computed property names (compile-time support only) ([#1658](https://github.com/rokucommunity/brighterscript/pull/1658))
+### Fixed
+ - Missing brightscript.format.insertSpaceAfterConditionalCompileSymbol setting ([#720](https://github.com/rokucommunity/vscode-brightscript-language/pull/720))
+ - Upgrade to [roku-debug@0.23.1](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0231---2026-03-27). Notable changes since 0.23.0:
+     - Fix crash when breakpoint deletion fails while device is running ([#313](https://github.com/rokucommunity/roku-debug/pull/313))
+
+
+
+## [2.63.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.62.0...v2.63.0) - 2026-03-27
+### Added
+ - Debugger crash event handle and suggest filing a bug report ([#725](https://github.com/rokucommunity/vscode-brightscript-language/pull/725))
+
+### Changed
+ - upgrade to [roku-debug@0.23.0](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0230---2026-03-27). Notable changes since 0.22.7:
+     - DAP level communication logging and process crash event handling ([#310](https://github.com/rokucommunity/roku-debug/pull/310))
+### Fixed
+ - Sort order bug in Brightscript tasks causing incorrect folder selection ([#722](https://github.com/rokucommunity/vscode-brightscript-language/pull/722))
+ - When clearing device cache, ensure a scan next time requested ([#721](https://github.com/rokucommunity/vscode-brightscript-language/pull/721))
+
+
+
+## [2.62.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.61.2...v2.62.0) - 2026-03-24
+### Added
+ - added go to parent component command ([#718](https://github.com/rokucommunity/vscode-brightscript-language/pull/718))
+ - Added missing @type/request dev dependency ([#713](https://github.com/rokucommunity/vscode-brightscript-language/pull/713))
+### Changed
+ - Customize screenshot directory path ([#677](https://github.com/rokucommunity/vscode-brightscript-language/pull/677))
+ - Always show alive broadcasts ([#710](https://github.com/rokucommunity/vscode-brightscript-language/pull/710))
+ - chore: migrate to serial-number instead of deviceId ([#714](https://github.com/rokucommunity/vscode-brightscript-language/pull/714))
+ - Show loader when launching a perfetto trace file ([#716](https://github.com/rokucommunity/vscode-brightscript-language/pull/716))
+ - Debounce multiple alive broadcasts ([#711](https://github.com/rokucommunity/vscode-brightscript-language/pull/711))
+ - upgrade to [brighterscript@0.70.4](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0704---2026-03-24). Notable changes since 0.70.3:
+     - perf(ProjectManager): cache PathCollection per project in flushDocumentChanges ([#1628](https://github.com/rokucommunity/brighterscript/pull/1628))
+     - feat(LanguageServer): debounce onDidChangeWatchedFiles events ([#1626](https://github.com/rokucommunity/brighterscript/pull/1626))
+     - Typedef namespace param fix ([#1641](https://github.com/rokucommunity/brighterscript/pull/1641))
+     - Backport V1 Typed function type syntax to v0 ([#1623](https://github.com/rokucommunity/brighterscript/pull/1623))
+     - Backport `for each` type syntax from V1 -> V0 ([#1617](https://github.com/rokucommunity/brighterscript/pull/1617))
+     - Back ports intersection type and grouped type expressions ([#1608](https://github.com/rokucommunity/brighterscript/pull/1608))
+     - Backports TypeStatement syntax from v1 to v0 ([#1600](https://github.com/rokucommunity/brighterscript/pull/1600))
+     - Backported v1 inline interface syntax ([#1592](https://github.com/rokucommunity/brighterscript/pull/1592))
+     - Add definition provider for import statement ([#1595](https://github.com/rokucommunity/brighterscript/pull/1595))
+     - Fix confusing diagnostic when dottedGet follows function call in ExpressionStatement ([#1598](https://github.com/rokucommunity/brighterscript/pull/1598))
+ - upgrade to [brighterscript-formatter@1.7.22](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1722---2026-03-24). Notable changes since 1.7.21:
+ - upgrade to [roku-debug@0.22.7](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0227---2026-03-24). Notable changes since 0.22.6:
+     - Fix default profiling enablement flow ([#302](https://github.com/rokucommunity/roku-debug/pull/302))
+     - Support for ProgressStart ProgressUpdate and ProgressEnd DAP events ([#300](https://github.com/rokucommunity/roku-debug/pull/300))
+     - Support `bs_libs_provided` when computing complib out file name ([#298](https://github.com/rokucommunity/roku-debug/pull/298))
+ - upgrade to [roku-deploy@3.16.3](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3163---2026-03-24). Notable changes since 3.16.2:
+### Fixed
+ - spawn brightscript tasks as a login shell to match VS Code's PATH behavior ([#717](https://github.com/rokucommunity/vscode-brightscript-language/pull/717))
+ - Remove the profiling default values so the debugger knows how to handle when missing ([#715](https://github.com/rokucommunity/vscode-brightscript-language/pull/715))
+
+
+
+## [2.61.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.61.1...v2.61.2) - 2026-03-12
+### Added
+ - Add custom `brightscript.format.bsfmtPath` file path setting ([#701](https://github.com/rokucommunity/vscode-brightscript-language/pull/701))
+### Fixed
+ - Fix bug showing too many "new device" notifications ([#703](https://github.com/rokucommunity/vscode-brightscript-language/pull/703))
+ - Fixed an issues with newlines not rendering correct with brightscript tasks ([#702](https://github.com/rokucommunity/vscode-brightscript-language/pull/702))
+ - (chore): Fixed bad mocking techniques in the BrightScriptTaskProvider tests ([#700](https://github.com/rokucommunity/vscode-brightscript-language/pull/700))
+
+
+
+## [2.61.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.61.0...v2.61.1) - 2026-03-10
+### Added
+ - Task/support for brightscript tasks with custom command variable resolving ([#693](https://github.com/rokucommunity/vscode-brightscript-language/pull/693))
+### Fixed
+ - Update how we handle the `deviceDiscovery.enabled` setting ([#695](https://github.com/rokucommunity/vscode-brightscript-language/pull/695))
+
+
+
+## [2.61.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.60.1...v2.61.0) - 2026-03-09
+### Added
+ - Add support for device-specific passwords and its variable substitution ([#688](https://github.com/rokucommunity/vscode-brightscript-language/pull/688))
+ - Support for Perfetto tracing on supported devices (Roku OS 15.2 and above) ([#680](https://github.com/rokucommunity/vscode-brightscript-language/pull/680))
+### Changed
+ - Totally overhauled DeviceDevice Discovery to minimize network noise ([#683](https://github.com/rokucommunity/vscode-brightscript-language/pull/683))
+ - upgrade to [brighterscript-formatter@1.7.21](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1721---2026-03-09). Notable changes since 1.7.19:
+     - Fix type statement with typed function indenting ([#116](https://github.com/rokucommunity/brighterscript-formatter/pull/116))
+ - upgrade to [roku-debug@0.22.6](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0226---2026-03-09). Notable changes since 0.22.5:
+     - Perfetto tracing ([#286](https://github.com/rokucommunity/roku-debug/pull/286))
+     - combined the ifDateTime dateLocalized and timeLocalized vurtual variable into one time variable ([#295](https://github.com/rokucommunity/roku-debug/pull/295))
+     - Better messages when 'limited' or 'disabled' are detected for ecp-setting-mode ([#283](https://github.com/rokucommunity/roku-debug/pull/283))
+ - upgrade to [roku-deploy@3.16.2](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3162---2026-03-09). Notable changes since 3.15.0:
+     - Add ecpSettingMode to device-info interface ([#225](https://github.com/rokucommunity/roku-deploy/pull/225))
+     - Add support for detecting ecpNetworkAccessMode ([#223](https://github.com/rokucommunity/roku-deploy/pull/223))
+
+
+
+## [2.60.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.60.0...v2.60.1) - 2025-12-01
+### Added
+ - Add `packageTask`, `packagePath`, `packageUploadOverrides` complib launch schema info ([#675](https://github.com/rokucommunity/vscode-brightscript-language/pull/675))
+### Changed
+ - upgrade to [roku-debug@0.22.5](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0225---2025-12-01). Notable changes since 0.22.4:
+     - Support packageTask, packagePath, packageUploadOverrides for complibs ([#282](https://github.com/rokucommunity/roku-debug/pull/282))
+
+
+
+## [2.60.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.59.2...v2.60.0) - 2025-11-19
+### Added
+ - Support for installing component libraries onto device during launch ([#672](https://github.com/rokucommunity/vscode-brightscript-language/pull/672))
+ - upgrade to [roku-debug@0.22.4](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0224---2025-11-19). Notable changes since 0.22.3:
+     - Add ability to install component libraries on device ([#279](https://github.com/rokucommunity/roku-debug/pull/279))
+ - upgrade to [roku-deploy@3.15.0](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3150---2025-11-17). Notable changes since 3.14.4:
+     - Support installing and deleting component libraries ([#220](https://github.com/rokucommunity/roku-deploy/pull/220))
+
+
+
+## [2.59.2](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.59.1...v2.59.2) - 2025-10-31
+### Changed
+ - upgrade to [brighterscript@0.70.3](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0703---2025-10-31). Notable changes since 0.70.2:
+     - Fix crash when bsc plugin in worker loads another version of bsc ([#1579](https://github.com/rokucommunity/brighterscript/pull/1579))
+     - Fix recursive const and enum resolution during transpilation ([#1578](https://github.com/rokucommunity/brighterscript/pull/1578))
+ - upgrade to [roku-debug@0.22.3](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0223---2025-10-31). Notable changes since 0.22.2:
+     - Change ecp logging to `trace` to make lower level logs more useful ([#276](https://github.com/rokucommunity/roku-debug/pull/276))
+ - upgrade to [roku-deploy@3.14.4](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3144---2025-10-30). Notable changes since 3.13.0:
+### Fixed
+ - Fix bug where param named interface breaks syntax highlighting ([#670](https://github.com/rokucommunity/vscode-brightscript-language/pull/670))
+
+
+
+## [2.59.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.59.0...v2.59.1) - 2025-10-10
+### Changed
+ - upgrade to [brighterscript@0.70.2](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0702---2025-10-10). Notable changes since 0.70.1:
+     - Add info for brightscript components `roUtils` and `roRenderThreadQueue` ([#1574](https://github.com/rokucommunity/brighterscript/pull/1574))
+     - Roku sdk updates ([#1573](https://github.com/rokucommunity/brighterscript/pull/1573))
+ - upgrade to [brighterscript-formatter@1.7.19](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1719---2025-10-10)
+ - upgrade to [roku-debug@0.22.2](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0222---2025-10-10)
+### Fixed
+ - Fix incorrect command categories ([#665](https://github.com/rokucommunity/vscode-brightscript-language/pull/665))
+### Removed
+ - (chore) Remove unnecessary activation events ([#666](https://github.com/rokucommunity/vscode-brightscript-language/pull/666))
+
+
+
+## [2.59.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.58.0...v2.59.0) - 2025-09-12
+### Changed
+ - Update SceneGraph Inspector to use new `AppUI` method for building tree and other improvements ([#661](https://github.com/rokucommunity/vscode-brightscript-language/pull/661))
+ - Support actions on the popup message event ([#659](https://github.com/rokucommunity/vscode-brightscript-language/pull/659))
+ - upgrade to [brighterscript@0.70.1](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0701---2025-09-11). Notable changes since 0.69.13:
+     - Flag param names that are reserved words ([#1556](https://github.com/rokucommunity/vscode-brightscript-language/pull/1556))
+     - Fix for adding files on beforeProgramValidate ([#1568](https://github.com/rokucommunity/vscode-brightscript-language/pull/1568))
+     - Fix typdef generation of default param func ([#1551](https://github.com/rokucommunity/vscode-brightscript-language/pull/1551))
+     - Support transpiling class methods as named functions ([#1548](https://github.com/rokucommunity/vscode-brightscript-language/pull/1548))
+ - upgrade to [brighterscript-formatter@1.7.18](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1718---2025-09-12). Notable changes since 1.7.17:
+ - upgrade to [roku-debug@0.22.1](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#0221---2025-09-11). Notable changes since 0.21.38:
+     - Better handling when the telnet debugger freezes ([#268](https://github.com/rokucommunity/vscode-brightscript-language/pull/268))
+     - Add more logs to track how long each step takes while sideloading ([#270](https://github.com/rokucommunity/vscode-brightscript-language/pull/270))
+ - upgrade to [roku-deploy@3.13.0](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3130---2025-08-04). Notable changes since 3.12.6:
+     - Add standards-compliant User-Agent header ([#203](https://github.com/rokucommunity/vscode-brightscript-language/pull/203))
+
+
+
+## [2.58.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.57.1...v2.58.0) - 2025-08-04
+### Added
+ - Add new launch variable substitution called `activeHost` ([#657](https://github.com/rokucommunity/vscode-brightscript-language/pull/657))
+### Changed
+ - Migrate `enableLanguageServer` to `languageServer.enabled` with backward compatibility ([#660](https://github.com/rokucommunity/vscode-brightscript-language/pull/660))
+ - upgrade to [brighterscript@0.69.13](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#06913---2025-08-04). Notable changes since 0.69.12:
+     - Add projectDiscoveryExclude setting and files.watcherExclude support ([#1535](https://github.com/rokucommunity/vscode-brightscript-language/pull/1535))
+     - Fix signature help crash on malformed function declarations ([#1536](https://github.com/rokucommunity/vscode-brightscript-language/pull/1536))
+     - Add max depth configuration for Roku project discovery ([#1533](https://github.com/rokucommunity/vscode-brightscript-language/pull/1533))
+ - upgrade to [brighterscript-formatter@1.7.17](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1717---2025-08-04). Notable changes since 1.7.16:
+ - upgrade to [roku-debug@0.21.38](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02138---2025-08-04). Notable changes since 0.21.37:
+
+
+
+## [2.57.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.57.0...v2.57.1) - 2025-07-07
+### Changed
+ - upgrade to [brighterscript@0.69.12](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#06912---2025-07-07). Notable changes since 0.69.11:
+     - Fix discovery when `projects` is empty ([#1529](https://github.com/rokucommunity/vscode-brightscript-language/pull/1529))
+
+
+
+## [2.57.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.56.1...v2.57.0) - 2025-07-03
+### Changed
+ - Settings schema update to support recent lsp changes ([#653](https://github.com/rokucommunity/vscode-brightscript-language/pull/653))
+ - upgrade to [brighterscript@0.69.11](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#06911---2025-07-03). Notable changes since 0.69.10:
+     - LSP: Support `projects` array in settings ([#1521](https://github.com/rokucommunity/vscode-brightscript-language/pull/1521))
+     - LSP: Add `enableProjectDiscovery` language server option ([#1520](https://github.com/rokucommunity/vscode-brightscript-language/pull/1520), [#1525](https://github.com/rokucommunity/vscode-brightscript-language/pull/1525))
+     - LSP: Improve `manifests` discovery ([#1518](https://github.com/rokucommunity/vscode-brightscript-language/pull/1518))
+     - LSP: Improve `bsconfig.json` auto-discovery ([#1512](https://github.com/rokucommunity/vscode-brightscript-language/pull/1512))
+ - upgrade to [brighterscript-formatter@1.7.16](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1716---2025-07-03). Notable changes since 1.7.15:
+ - upgrade to [roku-debug@0.21.37](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02137---2025-07-03). Notable changes since 0.21.36:
+
+
+
+## [2.56.1](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.56.0...v2.56.1) - 2025-06-03
+### Changed
+ - upgrade to [brighterscript@0.69.10](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#06910---2025-06-03). Notable changes since 0.69.9:
+ - upgrade to [brighterscript-formatter@1.7.15](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1715---2025-06-03). Notable changes since 1.7.14:
+ - upgrade to [roku-debug@0.21.36](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02136---2025-06-03). Notable changes since 0.21.35:
+ - upgrade to [roku-deploy@3.12.6](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3126---2025-06-03). Notable changes since 3.12.5:
+
+
+
+## [2.56.0](https://github.com/rokucommunity/vscode-brightscript-language/compare/2.55.11...v2.56.0) - 2025-05-30
+### Added
+ - Added support for Exporting and Importing automation scripts. ([#644](https://github.com/rokucommunity/vscode-brightscript-language/pull/644))
+### Changed
+ - upgrade to [@rokucommunity/logger@0.3.11](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#0311---2025-05-05). Notable changes since 0.3.10: 
+ - upgrade to [brighterscript@0.69.9](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0699---2025-05-09). Notable changes since 0.69.6:
+     - removed no-throw-literal lint rule ([#1489](https://github.com/rokucommunity/vscode-brightscript-language/pull/1489))
+     - Prevent runtime crash for non-referencable funcs in ternary and null coalescing ([#1474](https://github.com/rokucommunity/vscode-brightscript-language/pull/1474))
+     - Fix `removeParameterTypes` compile errors for return types ([#1414](https://github.com/rokucommunity/vscode-brightscript-language/pull/1414))
+     - Flag incorrect return statements in functions and subs ([#1463](https://github.com/rokucommunity/vscode-brightscript-language/pull/1463))
+ - upgrade to [brighterscript-formatter@1.7.14](https://github.com/rokucommunity/brighterscript-formatter/blob/master/CHANGELOG.md#1714---2025-05-12). Notable changes since 1.7.12:
+ - upgrade to [roku-debug@0.21.35](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02135---2025-05-30). Notable changes since 0.21.31:
+     - Removed `isClockValid` virtual variable ([#262](https://github.com/rokucommunity/vscode-brightscript-language/pull/262))
+     - Fix telnet-still-in-use issues ([#259](https://github.com/rokucommunity/vscode-brightscript-language/pull/259))
+     - Force allowHalfOpen to false on all sockets ([#251](https://github.com/rokucommunity/vscode-brightscript-language/pull/251))
+     - Added better telnet socket in use detection ([#250](https://github.com/rokucommunity/vscode-brightscript-language/pull/250))
+ - upgrade to [roku-deploy@3.12.5](https://github.com/rokucommunity/roku-deploy/blob/master/CHANGELOG.md#3125---2025-05-05). Notable changes since 3.12.4:
+### Fixed
+ - Update JSON parsing in formatValues to not handle strings that look like numbers and booleans to avoid registry updates failing when sent to the device ([#645](https://github.com/rokucommunity/vscode-brightscript-language/pull/645))
+ - Fix the release-type for the publish workflow ([#640](https://github.com/rokucommunity/vscode-brightscript-language/pull/640))
+
+
+
+## [2.55.11](https://github.com/rokucommunity/vscode-brightscript-language/compare/v2.55.10...v2.55.11) - 2025-04-10
+### Changed
+ - (chore) Migration to Shared CI ([#638](https://github.com/rokucommunity/vscode-brightscript-language/pull/638))
+ - upgrade to [@rokucommunity/logger@0.3.10](https://github.com/rokucommunity/logger/blob/master/CHANGELOG.md#0310---2025-03-26). Notable changes since 0.3.9:
+     - Added the ability to turn off timestamps in the output and fixed a potental crash if the format string was empty ([logger#11](https://github.com/rokucommunity/logger/pull/11))
+ - upgrade to [brighterscript@0.69.6](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0696---2025-04-09). Notable changes since 0.69.5:
+     - Updated the type definition of the `InStr` global callable ([brighterscript#1456](https://github.com/rokucommunity/brighterscript/pull/1456))
+ - upgrade to [roku-debug@0.21.31](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02131---2025-04-10). Notable changes since 0.21.29:
+     - updated usages of socket `addListener` to `on` ([roku-debug#247](https://github.com/rokucommunity/roku-debug/pull/247))
+     - Better logs around socket connections with the device ([roku-debug#246](https://github.com/rokucommunity/roku-debug/pull/246))
+     - Explicitly set the version of the package glob ([roku-debug#244](https://github.com/rokucommunity/roku-debug/pull/244))
+
+
+
+## [2.55.10](https://github.com/rokucommunity/vscode-brightscript-language/compare/v2.55.9...v2.55.10) - 2025-04-03
+### Changed
+ - track `bsConst` telemetry usage in `launch.json` ([#636](https://github.com/rokucommunity/vscode-brightscript-language/pull/636))
+ - upgrade to [roku-debug@0.21.29](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02129---2025-04-03). Notable changes since 0.21.28:
+     - fix launch race bug ([roku-debug#241](https://github.com/rokucommunity/roku-debug/pull/241))
+ - upgrade to [brighterscript@0.69.5](https://github.com/rokucommunity/brighterscript/blob/master/CHANGELOG.md#0695---2025-04-03). Notable changes since 0.69.3:
+     - more safely wrap expressions for template string transpile ([brighterscript#1445](https://github.com/rokucommunity/brighterscript/pull/1445))
+     - support plugin factory detecting brighterscript version ([brighterscript#1438](https://github.com/rokucommunity/brighterscript/pull/1438))
+### Fixed
+ - incorrect default for `enhanceREPLCompletions` ([#637](https://github.com/rokucommunity/vscode-brightscript-language/pull/637))
+ - syntax highlighting for comment in enum statement ([#635](https://github.com/rokucommunity/vscode-brightscript-language/pull/635))
+ - bsdoc return and type syntax highlighting ([#634](https://github.com/rokucommunity/vscode-brightscript-language/pull/634))
+ - syntax highlighting on AA function names ([#627](https://github.com/rokucommunity/vscode-brightscript-language/pull/627))
+
+
+
 ## [2.55.9](https://github.com/rokucommunity/vscode-brightscript-language/compare/v2.55.8...v2.55.9) - 2025-03-20
 ### Changed
  - upgrade to [roku-debug@0.21.28](https://github.com/rokucommunity/roku-debug/blob/master/CHANGELOG.md#02128---2025-03-20). Notable changes since 0.21.27:

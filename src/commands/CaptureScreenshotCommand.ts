@@ -1,53 +1,85 @@
 import * as vscode from 'vscode';
-import * as rokuDeploy from 'roku-deploy';
-import type { BrightScriptCommands } from '../BrightScriptCommands';
+import * as path from 'path';
+import { rokuDeploy } from 'roku-deploy';
+import type { DeviceTargetManager } from '../managers/DeviceTargetManager';
+import { util } from '../util';
 
 export const FILE_SCHEME = 'bs-captureScreenshot';
 
 export class CaptureScreenshotCommand {
+    private deviceTargetManager: DeviceTargetManager;
 
-    public register(context: vscode.ExtensionContext, BrightScriptCommandsInstance: BrightScriptCommands) {
-        context.subscriptions.push(vscode.commands.registerCommand('extension.brightscript.captureScreenshot', async (hostParam?: string) => {
-            let host: string;
-            let password: string;
+    public register(context: vscode.ExtensionContext, deviceTargetManager: DeviceTargetManager) {
+        this.deviceTargetManager = deviceTargetManager;
+        context.subscriptions.push(vscode.commands.registerCommand('extension.brightscript.captureScreenshot', this.captureScreenshot.bind(this)));
+    }
 
-            //if a hostParam was not provided, then go the normal flow for getting info
-            if (!hostParam) {
-                host = await BrightScriptCommandsInstance.getRemoteHost();
-                password = await BrightScriptCommandsInstance.getRemotePassword();
-
-                //the host was provided, probably by clicking the "capture screenshot" link in the tree view. Do we have a password stored as well? If not, prompt for one
-            } else {
-                host = hostParam;
-                let remoteHost = await context.workspaceState.get('remoteHost');
-                if (host === remoteHost) {
-                    password = context.workspaceState.get('remotePassword');
-                } else {
-                    password = await vscode.window.showInputBox({
-                        placeHolder: `Please enter the developer password for host '${host}'`,
-                        value: ''
-                    });
+    private async getScreenshotDir() {
+        let screenshotDir = util.getConfiguration('brightscript').get<string>('screenshotDir');
+        if (screenshotDir) {
+            let workspacePath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            if (vscode.workspace.workspaceFolders?.length > 1) {
+                const workspaceFolder = await vscode.window.showWorkspaceFolderPick();
+                if (workspaceFolder) {
+                    workspacePath = workspaceFolder.uri.fsPath;
                 }
             }
 
-            await vscode.window.withProgress({
-                title: `Capturing screenshot from '${host}'`,
+            screenshotDir = screenshotDir.replace('${workspaceFolder}', workspacePath);
+            screenshotDir = path.resolve(workspacePath ?? process.cwd(), screenshotDir);
+        }
+        return screenshotDir;
+    }
+
+    private async captureScreenshot(reference?: string | { key?: string }) {
+        //explicit reference (a tree element's device key or a host string) wins, otherwise the
+        //active device - LAN or Roku Cloud Emulator alike, both addressed by their device config
+        const target = await this.deviceTargetManager.resolveActiveTargetDevice(reference);
+        if (!target) {
+            return;
+        }
+        const password = await this.deviceTargetManager.resolveValidatedPassword(target.device, target.serialNumber, target.label);
+        if (password === undefined) {
+            return;
+        }
+
+        let start = Date.now();
+        const MIN_PROGRESS_TIME = 850; // Minimum time (in ms) that vscode will ensure the withProgress notification is shown.
+        let ensureSleepMin = async () => {
+            let elapsed = Date.now() - start;
+            if (elapsed < MIN_PROGRESS_TIME) {
+                await util.sleep(MIN_PROGRESS_TIME - elapsed);
+            }
+        };
+        try {
+            const screenshotPath = await vscode.window.withProgress({
+                title: `Capturing screenshot from '${target.label}'`,
                 location: vscode.ProgressLocation.Notification
-            }, async () => {
-                try {
-                    let screenshotPath = await rokuDeploy.takeScreenshot({
-                        host: host,
-                        password: password
-                    });
-                    if (screenshotPath) {
-                        void vscode.window.showInformationMessage(`Screenshot saved at: ` + screenshotPath);
-                        void vscode.commands.executeCommand('vscode.open', vscode.Uri.file(screenshotPath));
-                    }
-                } catch (e) {
-                    void vscode.window.showErrorMessage('Could not capture screenshot');
-                }
+            }, async (options) => {
+                const screenshotDir = await this.getScreenshotDir();
+
+                let screenshotResult = await rokuDeploy.captureScreenshot({
+                    device: target.device,
+                    password: password,
+                    //save the screenshot to disk (in screenshotDir when configured, otherwise the OS temp directory)
+                    out: true,
+                    ...(screenshotDir && { screenshotDir: screenshotDir })
+                });
+
+                return screenshotResult.filePath;
             });
-        }));
+
+            if (screenshotPath) {
+                await ensureSleepMin();
+                await Promise.all([
+                    vscode.commands.executeCommand('vscode.open', vscode.Uri.file(screenshotPath)),
+                    vscode.window.showInformationMessage(`Screenshot saved at: ` + screenshotPath)
+                ]);
+            }
+        } catch (e) {
+            await ensureSleepMin();
+            void vscode.window.showErrorMessage('Could not capture screenshot');
+        }
     }
 }
 

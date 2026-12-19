@@ -564,6 +564,96 @@ describe('brightscript.tmlanguage.json', () => {
             `);
         });
 
+        it('interface as param name does not break later tokens', async () => {
+            await testGrammar(`
+                function test(interface as string)
+                '                          ^^^^^^ storage.type.brs
+                '                       ^^ keyword.control.as.brs
+                '             ^^^^^^^^^ variable.parameter.brs
+                '        ^^^^ entity.name.function.brs
+                '^^^^^^^ keyword.declaration.function.brs
+                end function
+               '^^^^^^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+
+        it('does not match array literal comma as param separator', async () => {
+            await testGrammar(`
+                function test(items = [1, 2])
+                '                         ^ constant.numeric.brs
+                '             ^^^^^ entity.name.variable.local.brs
+                '        ^^^^ entity.name.function.brs
+            `);
+        });
+
+        it('does not match expression comma as param separator', async () => {
+            await testGrammar(`
+                function test(value = (calc(), 5))
+                '                              ^ constant.numeric.brs
+                '             ^^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('handles param with newline before as keyword', async () => {
+            await testGrammar(`
+                function test(param as string)
+                '                      ^^^^^^ storage.type.brs
+                '                   ^^ keyword.control.as.brs
+            `);
+        });
+
+        it('distinguishes param type from type cast in default value', async () => {
+            await testGrammar(`
+                function test(a as integer, b = val as string)
+                '                                      ^^^^^^ storage.type.brs
+                '                                   ^^ keyword.control.brs
+                '                           ^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('handles multiple spaces between param and as', async () => {
+            await testGrammar(`
+                function test(param     as string)
+                '                          ^^^^^^ storage.type.brs
+                '                       ^^ keyword.control.as.brs
+                '             ^^^^^ variable.parameter.brs
+            `);
+        });
+
+        it('handles function call with comma in default param value', async () => {
+            await testGrammar(`
+                function test(val = call(a, b))
+                '                           ^ entity.name.variable.local.brs
+                '             ^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('handles nested function declaration as default value', async () => {
+            await testGrammar(`
+                function outer(cb = function(x as integer)
+                '                                 ^^^^^^^ storage.type.brs
+                '                              ^^ keyword.control.as.brs
+                '                            ^ variable.parameter.brs
+            `);
+        });
+
+        it('does not match interface field as param', async () => {
+            await testGrammar(`
+                interface Test
+                    field as string
+                '            ^^^^^^ storage.type.brs
+                '         ^^ keyword.control.as.brs
+                '   ^^^^^ variable.object.property.brs
+            `);
+        });
+
+        it('handles param starting with number (invalid identifier)', async () => {
+            await testGrammar(`
+                function test(123param as string)
+                '             ^^^ variable.parameter.brs
+            `);
+        });
+
         it('colorizes @param without name', async () => {
             await testGrammar(`
                 t'@type {boolean}
@@ -590,6 +680,58 @@ describe('brightscript.tmlanguage.json', () => {
             `);
         });
 
+        it('colorizes @return', async () => {
+            await testGrammar(`
+                t'@return
+                '  ^^^^^^ storage.type.class.bsdoc
+                ' ^ storage.type.class.bsdoc
+                '^ comment.line.apostrophe.brs
+            `);
+        });
+
+        it('colorizes @returns', async () => {
+            await testGrammar(`
+                t'@returns
+                '  ^^^^^^^ storage.type.class.bsdoc
+                ' ^ storage.type.class.bsdoc
+                '^ comment.line.apostrophe.brs
+            `);
+        });
+
+        it('colorizes @return with type', async () => {
+            await testGrammar(`
+                t'@return {boolean}
+                '                 ^ punctuation.definition.bracket.curly.end.bsdoc
+                '          ^^^^^^^ entity.name.type.instance.bsdoc
+                '         ^ punctuation.definition.bracket.curly.begin.bsdoc
+                '  ^^^^^^ storage.type.class.bsdoc
+                ' ^ storage.type.class.bsdoc
+                '^ comment.line.apostrophe.brs
+            `);
+        });
+
+        it('colorizes @return with comment', async () => {
+            await testGrammar(`
+                t'@return this is a comment
+                '         ^^^^^^^^^^^^^^^^^ comment.block.documentation.brs
+                '  ^^^^^^ storage.type.class.bsdoc
+                ' ^ storage.type.class.bsdoc
+                '^ comment.line.apostrophe.brs
+            `);
+        });
+
+        it('colorizes @return with type and comment', async () => {
+            await testGrammar(`
+                t'@return {boolean} this is a comment
+                '                   ^^^^^^^^^^^^^^^^^ comment.block.documentation.brs
+                '                 ^ punctuation.definition.bracket.curly.end.bsdoc
+                '          ^^^^^^^ entity.name.type.instance.bsdoc
+                '         ^ punctuation.definition.bracket.curly.begin.bsdoc
+                '  ^^^^^^ storage.type.class.bsdoc
+                ' ^ storage.type.class.bsdoc
+                '^ comment.line.apostrophe.brs
+            `);
+        });
     });
 
     it.skip('handles `as Function` parameters properly', async () => {
@@ -639,6 +781,151 @@ describe('brightscript.tmlanguage.json', () => {
         `);
     });
 
+    it(`handles named enum declaration`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field without value assignment`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field with string type`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value = "hello world"
+            '        ^^^^^^^^^^^^^ string.quoted.double.brs
+            '      ^ keyword.operator.assignment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field with numeric type`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value = 84
+            '        ^^ constant.numeric.brs
+            '      ^ keyword.operator.assignment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field with bool type`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value = true
+            '        ^^^^ constant.language.boolean.true.brs
+            '      ^ keyword.operator.assignment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             value2 = false
+            '         ^^^^^ constant.language.boolean.false.brs
+            '       ^ keyword.operator.assignment.brs
+            '^^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field with comments after value assignment`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value = true ' This is a comment
+            '             ^^^^^^^^^^^^^^^^^^^ punctuation.definition.comment.brs
+            '        ^^^^ constant.language.boolean.true.brs
+            '      ^ keyword.operator.assignment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles enum field with comments after no-value assignment`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             value ' This is a comment
+            '      ^^^^^^^^^^^^^^^^^^^ punctuation.definition.comment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it(`handles annotations in enums`, async () => {
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             @primary() one = 1
+            '                 ^ constant.numeric.brs
+            '               ^ keyword.operator.assignment.brs
+            '           ^^^ variable.object.enummember.brs
+            '        ^^ meta.enum.declaration.brs
+            ' ^^^^^^^ meta.function-call.brs
+            '^ punctuation.decorator.brs
+
+             @secondary()
+            '          ^^ meta.enum.declaration.brs
+            ' ^^^^^^^^^ meta.function-call.brs
+            '^ punctuation.decorator.brs
+
+             @tertiary() ' This is a comment
+            '            ^^^^^^^^^^^^^^^^^^^ punctuation.definition.comment.brs
+            '         ^^ meta.enum.declaration.brs
+            ' ^^^^^^^^ meta.function-call.brs
+            '^ punctuation.decorator.brs
+
+             two = 2
+            '      ^ constant.numeric.brs
+            '    ^ keyword.operator.assignment.brs
+            '^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
     it('handles named function declarations', async () => {
         await testGrammar(`
              sub write()
@@ -674,8 +961,8 @@ describe('brightscript.tmlanguage.json', () => {
             '                                ^^^^^^ storage.type.brs
             '                             ^^ keyword.control.brs
             '                   ^^^^^^^^ storage.type.brs
-            '                ^^ keyword.control.brs
-            '          ^^^^^ entity.name.variable.local.brs
+            '                ^^ keyword.control.as.brs
+            '          ^^^^^ variable.parameter.brs
             '    ^^^^^ entity.name.function.brs
             '^^^ keyword.declaration.function.brs
 
@@ -782,8 +1069,8 @@ describe('brightscript.tmlanguage.json', () => {
         await testGrammar(`
              sub nameless(rnd as dynamic)
             '                    ^^^^^^^ storage.type.brs
-            '                 ^^ keyword.control.brs
-            '             ^^^ entity.name.variable.local.brs
+            '                 ^^ keyword.control.as.brs
+            '             ^^^ variable.parameter.brs
             '    ^^^^^^^^ entity.name.function.brs
             '^^^ keyword.declaration.function.brs
 
@@ -876,8 +1163,8 @@ describe('brightscript.tmlanguage.json', () => {
         await testGrammar(`
              sub rnd(randomVal as Dynamic, rnd as dynamic)
             '                                     ^^^^^^^ storage.type.brs
-            '                                  ^^ keyword.control.brs
-            '                              ^^^ entity.name.variable.local.brs
+            '                                  ^^ keyword.control.as.brs
+            '                              ^^^ variable.parameter.brs
             '                     ^^^^^^^ storage.type.brs
             '                  ^^ keyword.control.brs
             '        ^^^^^^^^^ entity.name.variable.local.brs
@@ -1640,8 +1927,8 @@ describe('brightscript.tmlanguage.json', () => {
             '                                       ^^^^^^ storage.type.brs
             '                                    ^^ keyword.control.brs
             '                          ^^^^^^^^ storage.type.brs
-            '                       ^^ keyword.control.brs
-            '                 ^^^^^ entity.name.variable.local.brs
+            '                       ^^ keyword.control.as.brs
+            '                 ^^^^^ variable.parameter.brs
             '           ^^^^^ entity.name.function.brs
             '       ^^^ keyword.declaration.function.brs
             '^^^^^^ storage.modifier.brs
@@ -1703,8 +1990,8 @@ describe('brightscript.tmlanguage.json', () => {
             '                                                ^^^^^^ storage.type.brs
             '                                             ^^ keyword.control.brs
             '                                   ^^^^^^^^ storage.type.brs
-            '                                ^^ keyword.control.brs
-            '                          ^^^^^ entity.name.variable.local.brs
+            '                                ^^ keyword.control.as.brs
+            '                          ^^^^^ variable.parameter.brs
             '                    ^^^^^ entity.name.function.brs
             '                ^^^ keyword.declaration.function.brs
             '       ^^^^^^^^ storage.modifier.brs
@@ -1750,8 +2037,8 @@ describe('brightscript.tmlanguage.json', () => {
             '                                     ^^^^^^ storage.type.brs
             '                                  ^^ keyword.control.brs
             '                        ^^^^^^^^ storage.type.brs
-            '                     ^^ keyword.control.brs
-            '               ^^^^^ entity.name.variable.local.brs
+            '                     ^^ keyword.control.as.brs
+            '               ^^^^^ variable.parameter.brs
             '      ^^^^^^^^ keyword.declaration.function.brs
             '^^^ entity.name.variable.local.brs
 
@@ -1777,8 +2064,8 @@ describe('brightscript.tmlanguage.json', () => {
               '                                      ^^^^^^ storage.type.brs
               '                                   ^^ keyword.control.brs
               '                         ^^^^^^^^ storage.type.brs
-              '                      ^^ keyword.control.brs
-              '                ^^^^^ entity.name.variable.local.brs
+              '                      ^^ keyword.control.as.brs
+              '                ^^^^^ variable.parameter.brs
               '       ^^^^^^^^ keyword.declaration.function.brs
 
                end function
@@ -1807,7 +2094,7 @@ describe('brightscript.tmlanguage.json', () => {
     });
 
     it('colorizes class_roku_builtin correctly', async () => {
-        async function testRokuClass (className: string) {
+        async function testRokuClass(className: string) {
             return testGrammar(`
                 var = createObject("${className}")
                '                    ${'^'.repeat(className.length)} support.class.brs
@@ -2097,7 +2384,7 @@ describe('brightscript.tmlanguage.json', () => {
     });
 
     it('does NOT colorize class_roku_builtin if exact match is not found', async () => {
-        async function testRokuClass (className: string) {
+        async function testRokuClass(className: string) {
             return testGrammar(`
                 var = createObject("${className}")
                '                    ${'^'.repeat(className.length)} string.quoted.double.brs

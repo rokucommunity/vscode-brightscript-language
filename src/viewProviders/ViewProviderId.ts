@@ -1,5 +1,5 @@
 export enum ViewProviderId {
-    onlineDevicesView = 'onlineDevicesView',
+    devicesView = 'devicesView',
     rendezvousView = 'rendezvousView',
     sceneGraphInspectorView = 'sceneGraphInspectorView',
     rokuDeviceView = 'rokuDeviceView',
@@ -8,5 +8,8 @@ export enum ViewProviderId {
     rokuAppOverlaysView = 'rokuAppOverlaysView',
     rokuCommandsView = 'rokuCommandsView',
     rokuAutomationView = 'rokuAutomationView',
-    rokuReplView = 'rokuReplView'
+    rokuReplView = 'rokuReplView',
+    rokuProjectsView = 'rokuProjectsView',
+    solidDevtoolsView = 'solidDevtoolsView',
+    rceManagementView = 'rceManagementView'
 }
