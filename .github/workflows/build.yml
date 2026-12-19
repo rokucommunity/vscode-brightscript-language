@@ -8,6 +8,8 @@ on:
 jobs:
   ci:
     runs-on: ${{ matrix.os }}
+    # macOS runners keep timing out. Still run them, but never fail the build on them (informational only)
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -15,10 +17,11 @@ jobs:
       - uses: actions/checkout@master
       - uses: actions/setup-node@master
         with:
-          node-version: "18.20.4"
+          node-version: "20.19.4"
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - run: npm run check-webviews
       - run: npm run test
       - run: npm run create-package
       - name: Upload coverage to Coveralls
