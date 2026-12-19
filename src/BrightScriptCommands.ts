@@ -21,6 +21,9 @@ import type { DevicesViewProvider } from './viewProviders/DevicesViewProvider';
 import { DEVICE_FILTER_KEYS } from './deviceFilters';
 import { rokuDeploy, isLocalDeviceConfig } from 'roku-deploy';
 import type { DeviceConfig, RemoteKeyText } from 'roku-deploy';
+import { createLogger } from './logging';
+
+const logger = createLogger('BrightScriptCommands');
 
 export class BrightScriptCommands {
 
@@ -68,7 +71,12 @@ export class BrightScriptCommands {
 
         // Refresh a single device (inline button on hover in devices panel)
         this.registerCommand('refreshDevice', async (item: { key: string }) => {
-            await this.deviceManager.healthCheckDevice({ serialNumber: item.key }, true);
+            //item.key is the DeviceManager key (`s:`, `i:` or `rce:` prefixed), not a bare serial number
+            const device = this.deviceManager.getDevice(item.key);
+            if (!device) {
+                return;
+            }
+            await this.deviceManager.healthCheckDevice(device, true);
         });
 
         this.registerCommand('sendRemoteText', async () => {
@@ -81,7 +89,7 @@ export class BrightScriptCommands {
                 placeholder: 'Press enter to send all typed characters to the Roku',
                 items: items
             });
-            console.log('userInput', stuffUserTyped);
+            logger.log('userInput', stuffUserTyped);
 
             if (stuffUserTyped) {
                 new GlobalStateManager(this.context).addTextHistory(stuffUserTyped);
@@ -94,7 +102,7 @@ export class BrightScriptCommands {
                 //         fallbackToHttp = false;
                 //     }
                 // } catch (error) {
-                //     console.error(error);
+                //     logger.error(error);
                 //     // Let this fallback to the old HTTP based logic
                 // }
 
@@ -399,7 +407,7 @@ export class BrightScriptCommands {
             }
 
             const apps = await util.spinAsync('Fetching app list', async () => {
-                return rokuDeploy.queryApps({ device: deviceConfig });
+                return rokuDeploy.getApps({ device: deviceConfig });
             });
 
             //convert the items to QuickPick items
@@ -432,7 +440,7 @@ export class BrightScriptCommands {
                     //a cloud emulator device has no browser-reachable ECP url; fetch the raw
                     //registry response and show it in an editor instead
                     const result = await util.spinAsync('Fetching registry', async () => {
-                        return rokuDeploy.sendEcpRequest(device.device, `query/registry/${appId}`);
+                        return rokuDeploy.sendEcpRequest({ device: device.device, route: `query/registry/${appId}` });
                     });
                     const document = await vscode.workspace.openTextDocument({
                         language: 'xml',
@@ -751,7 +759,7 @@ export class BrightScriptCommands {
         const deviceLabel = isLocalDeviceConfig(device) ? device.host : 'the active device';
 
         await util.spinAsync('Restarting dev app', async () => {
-            const apps = await rokuDeploy.queryApps({ device: device });
+            const apps = await rokuDeploy.getApps({ device: device });
             const hasDev = apps.some(app => app.id === 'dev');
             if (!hasDev) {
                 await vscode.window.showErrorMessage(`No dev channel sideloaded on ${deviceLabel}. Sideload your project before restarting.`);
@@ -772,7 +780,7 @@ export class BrightScriptCommands {
 
             // give a little bit of time to let the app boot up before checking its status
             await util.sleep(1000);
-            const activeApp = await rokuDeploy.queryActiveApp({ device: device });
+            const activeApp = await rokuDeploy.getActiveApp({ device: device });
             if (activeApp.id === 'dev') {
                 void util.showTimedNotification('Dev app restarted', 2000);
             } else {
@@ -867,7 +875,7 @@ export class BrightScriptCommands {
 
         const device = await this.resolveActiveDeviceConfig(target);
         if (device) {
-            console.log('sending keypress', key);
+            logger.log('sending keypress', key);
             //keyPress enforces the canonical RemoteKeyText names at the type level, but this sends
             //dynamic keys - command-supplied names and `Lit_`-prefixed literal characters - so cast
             //rather than narrow what we can send
