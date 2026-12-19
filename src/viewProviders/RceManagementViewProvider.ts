@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { RceDevice, DeviceRun, FirmwareVersion, RceDeviceConfig, RceManagementClient, Snapshot } from 'roku-deploy';
-import { rokuDeploy } from 'roku-deploy';
+import { rokuDeploy, isRceManagementApiError } from 'roku-deploy';
 import { BaseWebviewViewProvider } from './BaseWebviewViewProvider';
 import { ViewProviderId } from './ViewProviderId';
 import { ViewProviderCommand } from './ViewProviderCommand';
@@ -353,14 +353,61 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
             throw new Error(`No firmware version is available for device type '${device.deviceType}'`);
         }
 
-        return managementClient.startDevice({
-            deviceId: device.id,
-            start: {
-                snapshotId: snapshotId,
-                firmwareVersionId: resolvedFirmwareVersionId,
-                maxRuntime: maxRuntimeSeconds
+        try {
+            return await managementClient.startDevice({
+                deviceId: device.id,
+                start: {
+                    snapshotId: snapshotId,
+                    firmwareVersionId: resolvedFirmwareVersionId,
+                    maxRuntime: maxRuntimeSeconds
+                }
+            });
+        } catch (error) {
+            const friendlyMessage = await this.getFreeTrialStartFailureMessage(managementClient, device.id, maxRuntimeSeconds, error);
+            //only the message survives the trip to the video tab and Device View, so the friendly
+            //text has to be carried by a new error here
+            throw friendlyMessage ? new Error(friendlyMessage) : error;
+        }
+    }
+
+    /**
+     * A user-facing message for a start rejected for a free-trial reason, or undefined when the
+     * error is anything else (the caller rethrows those unchanged).
+     */
+    private async getFreeTrialStartFailureMessage(managementClient: RceManagementClient, startingDeviceId: number, maxRuntimeSeconds: number, error: unknown): Promise<string | undefined> {
+        if (!isRceManagementApiError(error)) {
+            return undefined;
+        }
+        switch (error.details.apiCode) {
+            case 'trial_exhausted':
+                return 'Your Cloud Emulator free trial has been used up. A paid plan is required to start devices.';
+            case 'trial_exhausted_impersonation':
+                return 'This organisation\'s Cloud Emulator free trial has been used up. A paid plan is required to start devices.';
+            case 'trial_device_run_limit': {
+                const runningDeviceName = await this.findRunningDeviceName(managementClient, startingDeviceId);
+                return runningDeviceName
+                    ? `Free-trial accounts can run one device at a time. Stop '${runningDeviceName}' first.`
+                    : 'Free-trial accounts can run one device at a time. Stop the running device first.';
             }
-        });
+            case 'trial_max_runtime_exceeded':
+                //the video tab and Device View start with a fixed runtime, so point at the panel's picker
+                return `The requested runtime (${formatRuntime(maxRuntimeSeconds)}) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.`;
+            default:
+                return undefined;
+        }
+    }
+
+    /**
+     * The name of the device holding the free-trial run slot: any other device that is running or
+     * still starting up.
+     */
+    private async findRunningDeviceName(managementClient: RceManagementClient, startingDeviceId: number): Promise<string | undefined> {
+        try {
+            const devices = await managementClient.listDevices();
+            return devices.find((candidateDevice) => candidateDevice.id !== startingDeviceId && candidateDevice.status !== 'shutdown')?.name;
+        } catch {
+            return undefined;
+        }
     }
 
     private async stopDeviceCore(managementClient: RceManagementClient, deviceId: number): Promise<RceDevice> {
@@ -663,6 +710,17 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
 
         return details;
     }
+}
+
+/** Compact runtime label such as `15m`, `1h` or `1h 30m` (matches the panel's runtime picker) */
+function formatRuntime(totalSeconds: number): string {
+    const totalMinutes = Math.round(totalSeconds / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours === 0) {
+        return `${minutes}m`;
+    }
+    return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
 }
 
 interface RceManagementViewState {
