@@ -19,6 +19,76 @@
         requestScreenshot();
     });
 
+    //where frames come from: the Roku's screenshot API, or an HDMI capture device through ffmpeg
+    type CaptureStatus =
+        { state: 'stopped' } |
+        { state: 'starting'; deviceName: string } |
+        { state: 'running'; deviceName: string; ffmpegVersion?: string } |
+        { state: 'error'; errorKind: 'ffmpegNotFound' | 'noDeviceSelected' | 'deviceFailed'; message: string; deviceName?: string };
+    let screenshotSource: 'roku' | 'captureDevice' = 'roku';
+    let captureDeviceName = '';
+    let captureStatus: CaptureStatus = { state: 'stopped' };
+    $: isCaptureSource = screenshotSource === 'captureDevice';
+    //a capture device doesn't need RTA/a sideloaded channel, so it can show a picture even when no
+    //Roku is connected
+    $: canShowScreenshots = deviceAvailable || isCaptureSource;
+
+    intermediary.observeEvent(ViewProviderEvent.onScreenshotSourceChanged, (message) => {
+        const previousSource = screenshotSource;
+        screenshotSource = message.context.source;
+        captureDeviceName = message.context.deviceName;
+        captureStatus = message.context.status;
+        if (previousSource !== screenshotSource) {
+            //don't leave the previous source's last frame (or its stats) on screen
+            clearScreenshot();
+            resetFrameStats();
+        }
+        if (captureStatus.state !== 'error' && (enableScreenshotCaptureAutoRefresh || !screenshotUrl)) {
+            requestScreenshot();
+        }
+    });
+
+    function runScreenshotSourceAction(action: 'selectSource' | 'retry' | 'installFfmpeg' | 'locateFfmpeg' | 'useRoku' | 'openSettings') {
+        void intermediary.sendCommand(ViewProviderCommand.runScreenshotSourceAction, { action: action });
+    }
+
+    //rolling frame-rate and latency stats for the capture badge. latency = time from the frame
+    //arriving from ffmpeg in the extension host to the image being decoded and shown here
+    let frameTimes: number[] = [];
+    let framesPerSecond = 0;
+    let frameLatencyMs = 0;
+    let pendingFrameCapturedAt: number | undefined;
+
+    function resetFrameStats() {
+        frameTimes = [];
+        framesPerSecond = 0;
+        frameLatencyMs = 0;
+        pendingFrameCapturedAt = undefined;
+    }
+
+    function onScreenshotLoaded() {
+        const now = Date.now();
+        frameTimes.push(now);
+        while (frameTimes.length && now - frameTimes[0] > 1000) {
+            frameTimes.shift();
+        }
+        framesPerSecond = frameTimes.length;
+        if (pendingFrameCapturedAt) {
+            const latency = Math.max(0, now - pendingFrameCapturedAt);
+            //smooth so the number is readable rather than jittering every frame
+            frameLatencyMs = frameLatencyMs ? Math.round(frameLatencyMs * 0.8 + latency * 0.2) : latency;
+            pendingFrameCapturedAt = undefined;
+        }
+    }
+
+    function clearScreenshot() {
+        if (screenshotUrl) {
+            URL.revokeObjectURL(screenshotUrl);
+        }
+        screenshotUrl = '';
+        currentScreenshot = undefined;
+    }
+
     //Roku Cloud Emulator video stream mode: entered when the extension host negotiates a Janus
     //session and posts its offer here; replaces the screenshot view until Stop is clicked. The
     //stream itself (peer connection, header, error banner) lives in the shared RceStreamView
@@ -243,55 +313,128 @@
                 await requestScreenshot();
             }
 
+            if (!currentScreenshot) {
+                return;
+            }
+            //the clipboard API only accepts PNG images, and capture frames are JPEG
+            const pngScreenshot = await toPngBlob(currentScreenshot);
+
             // Need time for the DOM to become focused before clipboard seems to work
             setTimeout(async () => {
                 const clipboardItem = new ClipboardItem({
-                    [currentScreenshot.type]: currentScreenshot
+                    'image/png': pngScreenshot
                 });
                 await navigator.clipboard.write([clipboardItem]);
             }, 100);
         }
     });
 
-    let currentlyCapturingScreenshot = false;
-    async function requestScreenshot() {
-        if (!deviceAvailable || currentlyCapturingScreenshot || rceStreamActive) {
+    async function toPngBlob(blob: Blob): Promise<Blob> {
+        if (blob.type === 'image/png') {
+            return blob;
+        }
+        const bitmap = await createImageBitmap(blob);
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return new Promise((resolve, reject) => {
+            canvas.toBlob((result) => (result ? resolve(result) : reject(new Error('Failed to convert screenshot to png'))), 'image/png');
+        });
+    }
+
+    //the node inspector needs the app UI tree alongside the picture. For the Roku screenshot API a
+    //refresh per screenshot is fine (about one per second), but a capture device delivers up to 60
+    //frames a second, and requesting the whole app UI from the device that often would swamp it, so
+    //capture mode refreshes it in the background at most once a second without holding up frames
+    let appUIRequestInFlight = false;
+    let lastAppUIRequestAt = 0;
+    async function refreshAppUIInBackground() {
+        if (appUIRequestInFlight || Date.now() - lastAppUIRequestAt < 1000) {
             return;
         }
+        appUIRequestInFlight = true;
+        lastAppUIRequestAt = Date.now();
+        try {
+            lastAppUiResponse = await intermediary.getAppUI();
+        } catch (e) {
+            console.error('Error requesting app UI', e);
+        } finally {
+            appUIRequestInFlight = false;
+        }
+    }
 
+    let currentlyCapturingScreenshot = false;
+    let screenshotRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function scheduleScreenshotRetry(delayMs: number) {
+        clearTimeout(screenshotRetryTimer);
+        screenshotRetryTimer = setTimeout(() => {
+            screenshotRetryTimer = undefined;
+            requestScreenshot();
+        }, delayMs);
+    }
+
+    async function requestScreenshot() {
+        if (!canShowScreenshots || currentlyCapturingScreenshot || rceStreamActive) {
+            return;
+        }
+        //a capture error needs the user (or a settings change) to fix it; the status event restarts
+        //the loop, so don't hammer the extension with requests that will fail the same way
+        if (isCaptureSource && captureStatus.state === 'error') {
+            return;
+        }
+        clearTimeout(screenshotRetryTimer);
+        screenshotRetryTimer = undefined;
+
+        const requestedSource = screenshotSource;
         try {
             currentlyCapturingScreenshot = true;
-            const {success, arrayBuffer} = await intermediary.sendCommand(ViewProviderCommand.getScreenshot);
+            const response = await intermediary.sendCommand(ViewProviderCommand.getScreenshot);
             currentlyCapturingScreenshot = false;
 
-            if (success) {
+            //the source was switched while this request was in flight; drop the stale frame
+            if (requestedSource !== screenshotSource) {
+                requestScreenshot();
+                return;
+            }
+
+            if (response.success) {
                 if (isInspectingNodes) {
-                    lastAppUiResponse = await intermediary.getAppUI();
+                    if (isCaptureSource) {
+                        void refreshAppUIInBackground();
+                    } else {
+                        lastAppUiResponse = await intermediary.getAppUI();
+                    }
                 }
 
                 currentScreenshot = new Blob(
-                    [new Uint8Array(arrayBuffer)],
-                    { type: 'image/png' } // jpg isn't supported for clipboard and png seems to work for both so ¯\_(ツ)_/¯
+                    [new Uint8Array(response.arrayBuffer)],
+                    { type: response.mimeType ?? 'image/png' }
                 );
+                pendingFrameCapturedAt = response.capturedAt;
                 const newScreenshotUrl = URL.createObjectURL(currentScreenshot);
                 URL.revokeObjectURL(screenshotUrl);
                 screenshotUrl = newScreenshotUrl;
 
+                //ask for the next frame right away, while this one decodes: the extension holds the
+                //request until a newer frame exists, so this never re-sends a frame or builds a queue
                 if (enableScreenshotCaptureAutoRefresh) {
                     requestScreenshot();
                 }
+            } else if (response.errorKind === 'timeout') {
+                //no new frame yet (the picture is static, or the device is still starting): ask again
+                scheduleScreenshotRetry(0);
+            } else if (isCaptureSource && ['ffmpegNotFound', 'noDeviceSelected', 'deviceFailed'].includes(response.errorKind)) {
+                //the status event carrying this error drives the banner; wait for the user to act
             } else {
-                setTimeout(() => {
-                    requestScreenshot();
-                }, 200);
+                scheduleScreenshotRetry(isCaptureSource ? 500 : 200);
             }
         } catch(e) {
             currentlyCapturingScreenshot = false;
             console.error('Error requesting screenshot', e);
-
-            setTimeout(() => {
-                requestScreenshot();
-            }, 200);
+            scheduleScreenshotRetry(isCaptureSource ? 500 : 200);
         }
     }
 
@@ -381,9 +524,66 @@
 
     .connectDeviceBox {
         aspect-ratio: 16 / 9;
-        /* the largest 16:9 box that fits the stage's height minus the button row below it */
-        width: min(100%, calc((100cqh - 40px) * 16 / 9));
+        /* the largest 16:9 box that fits the stage's height minus the button row and capture hint below it */
+        width: min(100%, calc((100cqh - 64px) * 16 / 9));
         background-color: black;
+    }
+
+    .captureHint {
+        text-align: center;
+        font-size: 0.9em;
+        opacity: 0.8;
+        padding: 0 10px;
+    }
+
+    .captureErrorBanner {
+        color: var(--vscode-debugConsole-errorForeground);
+        padding: 8px 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .captureErrorMessage {
+        flex: 1 1 200px;
+    }
+
+    .captureErrorActions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    #screenshotContainer .captureBadge {
+        top: 6px;
+        left: 6px;
+        padding: 2px 6px;
+        border-radius: 3px;
+        background-color: #000000AA;
+        color: #FFFFFF;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 150ms;
+    }
+
+    /* stay out of the way of the picture until the user is looking at it, but always show a
+       reconnect in progress */
+    #screenshotContainer:hover .captureBadge,
+    #screenshotContainer .captureBadge.captureBadgeReconnecting {
+        opacity: 1;
+    }
+
+    .liveDot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: #E5484D;
     }
 
     .connectDeviceButtonRow {
@@ -447,7 +647,27 @@
     <RceStreamView showCloseButton={true} on:stopped={onRceStreamStopped} />
     {#if rceStreamActive}
         <!-- RceStreamView above renders the stream; nothing else shows in stream mode -->
-    {:else if deviceAvailable}
+    {:else if canShowScreenshots}
+    {#if isCaptureSource && captureStatus.state === 'error'}
+        <div class="captureErrorBanner" role="alert">
+            <span class="captureErrorMessage">{captureStatus.message}</span>
+            <div class="captureErrorActions">
+                {#if captureStatus.errorKind === 'ffmpegNotFound'}
+                    <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('installFfmpeg')}>Install ffmpeg</vscode-button>
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('locateFfmpeg')}>Locate ffmpeg...</vscode-button>
+                {:else if captureStatus.errorKind === 'noDeviceSelected'}
+                    <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('selectSource')}>Select Capture Device</vscode-button>
+                {:else}
+                    <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('retry')}>Retry</vscode-button>
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('selectSource')}>Change Device</vscode-button>
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('openSettings')}>Settings</vscode-button>
+                {/if}
+                {#if deviceAvailable}
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('useRoku')}>Use Roku Screenshots</vscode-button>
+                {/if}
+            </div>
+        </div>
+    {/if}
     <div class="screenshotStage">
         <div
             id="screenshotContainer"
@@ -465,10 +685,34 @@
             {#if screenshotUrl}
                 <img
                     id="screenshot"
-                    alt="Screenshot from Roku device"
-                    src="{screenshotUrl}" />
+                    alt={isCaptureSource ? 'Live video from capture device' : 'Screenshot from Roku device'}
+                    src="{screenshotUrl}"
+                    on:load={onScreenshotLoaded} />
             {:else}
-                <div class="screenshotPlaceholder">Waiting for a screenshot</div>
+                <div class="screenshotPlaceholder">
+                    {#if isCaptureSource && captureStatus.state === 'error'}
+                        No video
+                    {:else if isCaptureSource}
+                        Starting capture device{captureDeviceName ? ` '${captureDeviceName}'` : ''}...
+                    {:else}
+                        Waiting for a screenshot
+                    {/if}
+                </div>
+            {/if}
+
+            {#if isCaptureSource && screenshotUrl && captureStatus.state !== 'error'}
+                <div
+                    class="captureBadge"
+                    class:captureBadgeReconnecting={captureStatus.state === 'starting'}
+                    title={captureStatus.state === 'running' && captureStatus.ffmpegVersion ? `${captureDeviceName} (ffmpeg ${captureStatus.ffmpegVersion})` : captureDeviceName}>
+                    {#if captureStatus.state === 'starting'}
+                        Reconnecting...
+                    {:else if !enableScreenshotCaptureAutoRefresh}
+                        Paused
+                    {:else}
+                        <span class="liveDot"></span>{framesPerSecond} fps · {frameLatencyMs} ms
+                    {/if}
+                </div>
             {/if}
 
         </div>
@@ -478,6 +722,10 @@
             <div class="connectDeviceBox"></div>
             <div class="connectDeviceButtonRow">
                 <ConnectToDeviceButton showCaption={false} />
+            </div>
+            <div class="captureHint">
+                Have an HDMI capture device?
+                <vscode-link href="#" on:click|preventDefault={() => runScreenshotSourceAction('selectSource')}>Stream from it instead</vscode-link>
             </div>
         </div>
     {/if}

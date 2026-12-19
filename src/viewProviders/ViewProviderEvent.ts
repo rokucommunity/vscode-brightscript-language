@@ -23,5 +23,6 @@ export enum ViewProviderEvent {
     onRceStreamDeviceStopped = 'onRceStreamDeviceStopped',
     onRceStreamStopped = 'onRceStreamStopped',
     onRceDeviceRuntimeChanged = 'onRceDeviceRuntimeChanged',
-    onRceRefreshingChanged = 'onRceRefreshingChanged'
+    onRceRefreshingChanged = 'onRceRefreshingChanged',
+    onScreenshotSourceChanged = 'onScreenshotSourceChanged'
 }

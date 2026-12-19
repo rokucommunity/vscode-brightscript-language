@@ -5,7 +5,8 @@ import type { RceVideoSignalingClient, RceVideoSignalingConfig, RceVideoSignalin
 import { rokuDeploy } from 'roku-deploy';
 import { RtaManager } from '../managers/RtaManager';
 import { vscode } from '../mockVscode.spec';
-import { RokuDeviceViewViewProvider } from './RokuDeviceViewViewProvider';
+import { RokuDeviceViewViewProvider, toArrayBuffer } from './RokuDeviceViewViewProvider';
+import { VideoCaptureError } from '../videoCapture/VideoCaptureManager';
 import type { RceStreamRequestConfig } from '../managers/RceManager';
 import { RceDeviceNotRunningError } from '../managers/RceManager';
 import { ViewProviderCommand } from './ViewProviderCommand';
@@ -1188,6 +1189,118 @@ describe('RokuDeviceViewViewProvider', () => {
             provider.dispose();
 
             expect(client.stop.calledOnce).to.be.true;
+        });
+
+        it('releases the capture device', () => {
+            createProvider();
+            const dispose = sinon.stub(provider['videoCapture'], 'dispose');
+
+            provider.dispose();
+
+            expect(dispose.calledOnce).to.be.true;
+        });
+    });
+
+    describe('screenshot source', () => {
+        let originalConfiguration: any;
+        beforeEach(() => {
+            originalConfiguration = vscode.workspace._configuration;
+            vscode.workspace._configuration = {};
+        });
+        afterEach(() => {
+            vscode.workspace._configuration = originalConfiguration;
+        });
+
+        function getScreenshot() {
+            return provider['messageCommandCallbacks'][ViewProviderCommand.getScreenshot]({ command: ViewProviderCommand.getScreenshot, context: {} });
+        }
+
+        function lastResponse() {
+            return postOrQueueMessage.lastCall.args[0].response;
+        }
+
+        it('serves capture frames as jpeg and waits for a newer frame on the next request', async () => {
+            createProvider();
+            vscode.workspace._configuration['brightscript.deviceView.screenshotSource'] = 'captureDevice';
+            const rokuScreenshot = sinon.stub();
+            provider['dependencies'].rtaManager['device'] = { getScreenshot: rokuScreenshot } as any;
+            const getFrame = sinon.stub(provider['videoCapture'], 'getFrame');
+            getFrame.onFirstCall().resolves({ seq: 3, data: Buffer.from([0xFF, 0xD8, 1, 0xFF, 0xD9]), capturedAt: 123 });
+            getFrame.onSecondCall().resolves({ seq: 4, data: Buffer.from([0xFF, 0xD8, 2, 0xFF, 0xD9]), capturedAt: 456 });
+
+            await getScreenshot();
+            expect(getFrame.firstCall.args[0]).to.equal(0);
+            expect(lastResponse()).to.include({ success: true, mimeType: 'image/jpeg', capturedAt: 123 });
+            expect([...new Uint8Array(lastResponse().arrayBuffer)]).to.eql([0xFF, 0xD8, 1, 0xFF, 0xD9]);
+
+            await getScreenshot();
+            expect(getFrame.secondCall.args[0]).to.equal(3);
+            expect(rokuScreenshot.called).to.be.false;
+        });
+
+        it('does not pause capture-device frames during a debug session', async () => {
+            createProvider();
+            vscode.workspace._configuration['brightscript.deviceView.screenshotSource'] = 'captureDevice';
+            sinon.stub(provider['videoCapture'], 'getFrame').resolves({ seq: 1, data: Buffer.from([1]), capturedAt: 1 });
+            provider.onDidStartDebugSession({} as any);
+
+            await getScreenshot();
+
+            expect(lastResponse().success).to.be.true;
+        });
+
+        it('passes capture error kinds through to the webview', async () => {
+            createProvider();
+            vscode.workspace._configuration['brightscript.deviceView.screenshotSource'] = 'captureDevice';
+            sinon.stub(provider['videoCapture'], 'getFrame').rejects(new VideoCaptureError('ffmpegNotFound', 'ffmpeg was not found'));
+
+            await getScreenshot();
+
+            expect(lastResponse()).to.include({ success: false, errorKind: 'ffmpegNotFound', message: 'ffmpeg was not found' });
+        });
+
+        it('copies roku screenshots into a standalone ArrayBuffer', async () => {
+            createProvider();
+            //a small Buffer is a view into a larger shared pool
+            const pooled = Buffer.from([9, 8, 7]);
+            expect(pooled.buffer.byteLength).to.be.greaterThan(3);
+            provider['dependencies'].rtaManager['device'] = { getScreenshot: sinon.stub().resolves({ buffer: pooled, format: 'jpg' }) } as any;
+
+            await getScreenshot();
+
+            expect(lastResponse().mimeType).to.equal('image/jpeg');
+            expect([...new Uint8Array(lastResponse().arrayBuffer)]).to.eql([9, 8, 7]);
+        });
+
+        it('stops capture when a device view setting changes', async () => {
+            createProvider();
+            const stop = sinon.stub(provider['videoCapture'], 'stop');
+
+            await vscode.workspace.getConfiguration('brightscript.deviceView').update('captureDevice.frameRate', 15);
+
+            expect(stop.called).to.be.true;
+            delete vscode.workspace._configuration['brightscript.deviceView.captureDevice.frameRate'];
+        });
+
+        it('tells the webview which source is active when it becomes ready', () => {
+            createProvider();
+            vscode.workspace._configuration['brightscript.deviceView.screenshotSource'] = 'captureDevice';
+            vscode.workspace._configuration['brightscript.deviceView.captureDevice.device'] = 'video=USB Video';
+            const postMessage = sinon.stub(provider as any, 'postMessage');
+
+            markViewReady();
+
+            const message = postMessage.getCalls().map(x => x.args[0]).find(x => x.event === ViewProviderEvent.onScreenshotSourceChanged);
+            expect(message.context).to.eql({ source: 'captureDevice', deviceName: 'USB Video', status: { state: 'stopped' } });
+            delete vscode.workspace._configuration['brightscript.deviceView.captureDevice.device'];
+        });
+    });
+
+    describe('toArrayBuffer', () => {
+        it('copies only the slice a Buffer views', () => {
+            const backing = Buffer.from([1, 2, 3, 4, 5]);
+            const slice = backing.subarray(1, 4);
+            expect([...new Uint8Array(toArrayBuffer(slice))]).to.eql([2, 3, 4]);
         });
     });
 });
