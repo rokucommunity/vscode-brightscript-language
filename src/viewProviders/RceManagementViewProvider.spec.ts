@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import * as sinonImport from 'sinon';
 import { EventEmitter } from 'eventemitter3';
-import { rokuDeploy } from 'roku-deploy';
+import { rokuDeploy, RceManagementApiError } from 'roku-deploy';
 import type { RceDevice, RceManagementClient } from 'roku-deploy';
 import { vscode } from '../mockVscode.spec';
 import { RceManager } from '../managers/RceManager';
@@ -378,9 +378,10 @@ describe('RceManagementViewProvider', () => {
         describe('free-trial start failures', () => {
             const startingDevice = { id: 5, name: 'my-device', deviceType: 'tv', lastSnapshotId: 10, snapshots: [10], firmwareVersionId: 'rce-fw:1', status: 'shutdown' };
 
+            //the same error roku-deploy's RceManagementClient rejects with for a non-2xx response
             function createApiError(statusCode: number, apiCode: string | undefined) {
-                return Object.assign(new Error(`RCE management POST /devices/5/start failed (status ${statusCode}): server text`), {
-                    details: { method: 'POST', path: '/devices/5/start', statusCode: statusCode, apiCode: apiCode }
+                return new RceManagementApiError(`RCE management POST /devices/5/start failed (status ${statusCode}): server text`, {
+                    method: 'POST', path: '/devices/5/start', statusCode: statusCode, apiCode: apiCode
                 });
             }
 
@@ -395,14 +396,14 @@ describe('RceManagementViewProvider', () => {
                 createProvider();
             }
 
-            async function startAndCaptureError(): Promise<Error> {
+            async function startAndCaptureError(maxRuntimeSeconds = 3600): Promise<Error> {
                 try {
                     await provider['startDeviceCore']({
                         managementClient: rceManager.fakeManagementClient as unknown as RceManagementClient,
                         device: startingDevice as any,
                         snapshotId: 10,
                         firmwareVersionId: 'rce-fw:1',
-                        maxRuntimeSeconds: 3600
+                        maxRuntimeSeconds: maxRuntimeSeconds
                     });
                 } catch (error) {
                     return error as Error;
@@ -452,10 +453,36 @@ describe('RceManagementViewProvider', () => {
                 expect(thrown.message).to.equal('Free-trial accounts can run one device at a time. Stop the running device first.');
             });
 
-            it('maps trial_max_runtime_exceeded to a runtime message', async () => {
+            it('maps trial_max_runtime_exceeded to a message naming the requested runtime', async () => {
                 await setUpRejectedStart(createApiError(400, 'trial_max_runtime_exceeded'));
-                const thrown = await startAndCaptureError();
-                expect(thrown.message).to.equal('The selected runtime is longer than your remaining free-trial time. Choose a shorter runtime.');
+                const thrown = await startAndCaptureError(5400);
+                expect(thrown.message).to.equal('The requested runtime (1h 30m) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.');
+            });
+
+            it('formats a sub-hour runtime in minutes', async () => {
+                await setUpRejectedStart(createApiError(400, 'trial_max_runtime_exceeded'));
+                const thrown = await startAndCaptureError(1800);
+                expect(thrown.message).to.contain('(30m)');
+            });
+
+            it('does not query devices for codes other than trial_device_run_limit', async () => {
+                await setUpRejectedStart(createApiError(402, 'trial_exhausted'));
+                rceManager.fakeManagementClient.listDevices.resetHistory();
+                await startAndCaptureError();
+                expect(rceManager.fakeManagementClient.listDevices.called).to.be.false;
+            });
+
+            it('does not map a 400 firmware error that has no trial code', async () => {
+                const apiError = createApiError(400, 'firmware_not_found');
+                await setUpRejectedStart(apiError);
+                expect(await startAndCaptureError()).to.equal(apiError);
+            });
+
+            it('rethrows an error that only looks like an api error unchanged', async () => {
+                //only real RceManagementApiError instances are mapped, not anything carrying a matching details bag
+                const lookalike = Object.assign(new Error('lookalike'), { details: { statusCode: 402, apiCode: 'trial_exhausted' } });
+                await setUpRejectedStart(lookalike);
+                expect(await startAndCaptureError()).to.equal(lookalike);
             });
 
             it('rethrows an unmapped api error unchanged', async () => {
@@ -949,6 +976,31 @@ describe('RceManagementViewProvider', () => {
             }
             expect(caughtError?.message).to.contain('no ready snapshot');
             expect(rceManager.fakeManagementClient.startDevice.called).to.be.false;
+        });
+
+        it('throws the friendly free-trial message so the video tab and Device View can show it', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.resolves([
+                { id: 5, name: 'my-device', deviceType: 'tv', firmwareVersionId: 'rce-fw:1', status: 'shutdown' }
+            ]);
+            rceManager.fakeManagementClient.listSnapshots.resolves([
+                { id: 10, createdAt: '2026-01-01', firmwareVersionId: 'rce-fw:1', live: true }
+            ]);
+            rceManager.fakeManagementClient.startDevice.rejects(new RceManagementApiError('RCE management POST /devices/5/start failed (status 400): too long', {
+                method: 'POST', path: '/devices/5/start', statusCode: 400, apiCode: 'trial_max_runtime_exceeded'
+            }));
+            const registeredCommands = stubRegisterCommand();
+
+            createProvider();
+
+            let caughtError: Error;
+            try {
+                await registeredCommands.get(VscodeCommand.rceStartDeviceById)(5);
+            } catch (error) {
+                caughtError = error as Error;
+            }
+            expect(caughtError?.message).to.equal('The requested runtime (1h) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.');
         });
 
         it('starts the finder transition watch on success', async () => {

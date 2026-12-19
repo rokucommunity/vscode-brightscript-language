@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { RceDevice, DeviceRun, FirmwareVersion, RceDeviceConfig, RceManagementClient, Snapshot } from 'roku-deploy';
-import { rokuDeploy } from 'roku-deploy';
+import { rokuDeploy, isRceManagementApiError } from 'roku-deploy';
 import { BaseWebviewViewProvider } from './BaseWebviewViewProvider';
 import { ViewProviderId } from './ViewProviderId';
 import { ViewProviderCommand } from './ViewProviderCommand';
@@ -363,7 +363,7 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
                 }
             });
         } catch (error) {
-            const friendlyMessage = await this.getFreeTrialStartFailureMessage(managementClient, device.id, error);
+            const friendlyMessage = await this.getFreeTrialStartFailureMessage(managementClient, device.id, maxRuntimeSeconds, error);
             //only the message survives the trip to the video tab and Device View, so the friendly
             //text has to be carried by a new error here
             throw friendlyMessage ? new Error(friendlyMessage) : error;
@@ -374,8 +374,8 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
      * A user-facing message for a start rejected for a free-trial reason, or undefined when the
      * error is anything else (the caller rethrows those unchanged).
      */
-    private async getFreeTrialStartFailureMessage(managementClient: RceManagementClient, startingDeviceId: number, error: unknown): Promise<string | undefined> {
-        if (!isRceApiErrorLike(error)) {
+    private async getFreeTrialStartFailureMessage(managementClient: RceManagementClient, startingDeviceId: number, maxRuntimeSeconds: number, error: unknown): Promise<string | undefined> {
+        if (!isRceManagementApiError(error)) {
             return undefined;
         }
         switch (error.details.apiCode) {
@@ -390,7 +390,8 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
                     : 'Free-trial accounts can run one device at a time. Stop the running device first.';
             }
             case 'trial_max_runtime_exceeded':
-                return 'The selected runtime is longer than your remaining free-trial time. Choose a shorter runtime.';
+                //the video tab and Device View start with a fixed runtime, so point at the panel's picker
+                return `The requested runtime (${formatRuntime(maxRuntimeSeconds)}) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.`;
             default:
                 return undefined;
         }
@@ -711,13 +712,15 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
     }
 }
 
-/**
- * Mirrors the `details` of roku-deploy's RceManagementApiError. Checked by shape until roku-deploy
- * exports `isRceManagementApiError`.
- */
-function isRceApiErrorLike(error: unknown): error is RceApiErrorLike {
-    const details = (error as RceApiErrorLike | undefined)?.details;
-    return typeof details?.statusCode === 'number' && (details.apiCode === undefined || typeof details.apiCode === 'string');
+/** Compact runtime label such as `15m`, `1h` or `1h 30m` (matches the panel's runtime picker) */
+function formatRuntime(totalSeconds: number): string {
+    const totalMinutes = Math.round(totalSeconds / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours === 0) {
+        return `${minutes}m`;
+    }
+    return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
 }
 
 interface RceManagementViewState {
@@ -736,13 +739,6 @@ interface RceDeviceDetailsPayload {
     snapshots: Snapshot[] | undefined;
     runs: DeviceRun[] | undefined;
     error?: string;
-}
-
-interface RceApiErrorLike extends Error {
-    details: {
-        statusCode: number;
-        apiCode?: string;
-    };
 }
 
 interface StartDeviceCoreOptions {
