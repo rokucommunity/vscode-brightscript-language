@@ -382,7 +382,7 @@ export class BrightScriptCommands {
         this.registerCommand('copyToClipboard', async (value: string) => {
             try {
                 if (util.isNullish(value)) {
-                    throw new Error('Cannot copy ${value} to clipboard');
+                    throw new Error(`Cannot copy ${value} to clipboard`);
                 }
                 await vscode.env.clipboard.writeText(value?.toString());
                 await vscode.window.showInformationMessage(`Copied to clipboard: ${value}`);
