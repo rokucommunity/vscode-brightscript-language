@@ -3234,6 +3234,732 @@ describe('brightscript.tmlanguage.json', () => {
             }
         });
     });
+
+    describe('control flow keywords', () => {
+        it('colors `while` without parens', async () => {
+            await testGrammar(`
+                while true
+               '      ^^^^ constant.language.boolean.true.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while` followed by a function call', async () => {
+            await testGrammar(`
+                while doWork(x)
+               '             ^ entity.name.variable.local.brs
+               '      ^^^^^^ entity.name.function.brs - keyword.control.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while` with a function call later in the condition', async () => {
+            await testGrammar(`
+                while i < count(items)
+               '                ^^^^^ entity.name.variable.local.brs
+               '          ^^^^^ entity.name.function.brs - keyword.control.brs
+               '        ^ keyword.operator.brs
+               '      ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while not` with parens', async () => {
+            await testGrammar(`
+                while not (done)
+               '           ^^^^ entity.name.variable.local.brs
+               '      ^^^ keyword.operator.logical.word
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `end while` and `endwhile`', async () => {
+            await testGrammar(`
+                end while
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+                endwhile
+               '^^^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `exit while` and `exitwhile`', async () => {
+            await testGrammar(`
+                exit while
+               '^^^^^^^^^^ keyword.control.brs - entity.name.function.brs
+                exitwhile
+               '^^^^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a single-line `while` loop separated by colons', async () => {
+            await testGrammar(`
+                while true: print "x": end while
+               '                           ^^^^^ keyword.control.brs - entity.name.function.brs
+               '                       ^^^ keyword.control.brs - entity.name.function.brs
+               '                  ^^^ string.quoted.double.brs
+               '            ^^^^^ keyword.control.brs - entity.name.function.brs
+               '      ^^^^ constant.language.boolean.true.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors the body of a multi-line `while` loop', async () => {
+            await testGrammar(`
+                while i < 10
+               '          ^^ constant.numeric.brs
+               '      ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                    doWork(i)
+               '           ^ entity.name.variable.local.brs
+               '    ^^^^^^ entity.name.function.brs - keyword.control.brs
+                end while
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` without parens', async () => {
+            await testGrammar(`
+                if true then
+               '        ^^^^ keyword.control.brs - entity.name.function.brs
+               '   ^^^^ constant.language.boolean.true.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` with parens and a space', async () => {
+            await testGrammar(`
+                if (true) then
+               '          ^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^^^^ constant.language.boolean.true.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` with parens and no space', async () => {
+            await testGrammar(`
+                if(true) then
+               '         ^^^^ keyword.control.brs - entity.name.function.brs
+               '   ^^^^ constant.language.boolean.true.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors uppercase `IF(` and `THEN`', async () => {
+            await testGrammar(`
+                IF(x > 1) THEN
+               '          ^^^^ keyword.control.brs - entity.name.function.brs
+               '       ^ constant.numeric.brs
+               '     ^ keyword.operator.brs
+               '   ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` with parens and no `then`', async () => {
+            await testGrammar(`
+                if (x = 1)
+               '        ^ constant.numeric.brs
+               '      ^ keyword.operator.brs
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a single-line `if (` with a `print` body', async () => {
+            await testGrammar(`
+                if (a and b) then print "x"
+               '                        ^^^ string.quoted.double.brs
+               '                  ^^^^^ keyword.control.brs - entity.name.function.brs
+               '             ^^^^ keyword.control.brs - entity.name.function.brs
+               '          ^ entity.name.variable.local.brs
+               '      ^^^ keyword.operator.logical.word
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a single-line `if (` with a `return` body', async () => {
+            await testGrammar(`
+                if (a) then return
+               '            ^^^^^^ keyword.control.flow.return.brs
+               '       ^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` followed by a function call', async () => {
+            await testGrammar(`
+                if doWork(x) then
+               '             ^^^^ keyword.control.brs - entity.name.function.brs
+               '          ^ entity.name.variable.local.brs
+               '   ^^^^^^ entity.name.function.brs - keyword.control.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `if` with parens later in the condition', async () => {
+            await testGrammar(`
+                if x = 1 and (y = 2) then
+               '                     ^^^^ keyword.control.brs - entity.name.function.brs
+               '                  ^ constant.numeric.brs
+               '              ^ entity.name.variable.local.brs
+               '         ^^^ keyword.operator.logical.word
+               '   ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors the conditional from issue #197', async () => {
+            await testGrammar(`
+                if (type(time) = "String") or (type(time) = "roString")
+               '                                    ^^^^ entity.name.variable.local.brs
+               '                               ^^^^ entity.name.function.brs - keyword.control.brs
+               '                           ^^ keyword.operator.logical.word
+               '                 ^^^^^^^^ string.quoted.double.brs
+               '         ^^^^ entity.name.variable.local.brs
+               '    ^^^^ entity.name.function.brs - keyword.control.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors function calls from issue #197', async () => {
+            await testGrammar(`
+                m.date.fromISO8601String(time)
+               '                         ^^^^ entity.name.variable.local.brs
+               '       ^^^^^^^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '  ^^^^ variable.other.object.property.brs
+               '^ keyword.other.this.brs
+                node.getParent().removeChild(node)
+               '                             ^^^^ entity.name.variable.local.brs
+               '                 ^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '     ^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '^^^^ entity.name.variable.local.brs
+                m.AssertEqual(expected, date_getTimeStampFromTime(time))
+               '                                                  ^^^^ entity.name.variable.local.brs
+               '                        ^^^^^^^^^^^^^^^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '              ^^^^^^^^ entity.name.variable.local.brs
+               '  ^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+            `);
+        });
+
+        it('colors `else if` with parens', async () => {
+            await testGrammar(`
+                else if (x) then
+               '            ^^^^ keyword.control.brs - entity.name.function.brs
+               '         ^ entity.name.variable.local.brs
+               '^^^^^^^ keyword.control.brs - entity.name.function.brs
+                else if(x)
+               '        ^ entity.name.variable.local.brs
+               '^^^^^^^ keyword.control.brs - entity.name.function.brs
+                else   if (x) then
+               '              ^^^^ keyword.control.brs - entity.name.function.brs
+               '           ^ entity.name.variable.local.brs
+               '^^^^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `else if` without parens', async () => {
+            await testGrammar(`
+                else if x then
+               '          ^^^^ keyword.control.brs - entity.name.function.brs
+               '        ^ entity.name.variable.local.brs
+               '^^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `else`, `end if` and `endif`', async () => {
+            await testGrammar(`
+                else
+               '^^^^ keyword.control.brs - entity.name.function.brs
+                end if
+               '    ^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+                endif
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a single-line `if`/`else`', async () => {
+            await testGrammar(`
+                if x then print "x" else print "y"
+               '                               ^^^ string.quoted.double.brs
+               '                         ^^^^^ keyword.control.brs - entity.name.function.brs
+               '                    ^^^^ keyword.control.brs - entity.name.function.brs
+               '          ^^^^^ keyword.control.brs - entity.name.function.brs
+               '     ^^^^ keyword.control.brs - entity.name.function.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors the body of a multi-line `if (`', async () => {
+            await testGrammar(`
+                if (x) then
+               '       ^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+                    doIt()
+               '    ^^^^ entity.name.function.brs - keyword.control.brs
+                end if
+               '    ^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('does not color keywords inside a string after `if (`', async () => {
+            await testGrammar(`
+                if (x) then print "while (y)"
+               '                  ^^^^^^^^^^^ string.quoted.double.brs - keyword.control.brs entity.name.function.brs
+               '            ^^^^^ keyword.control.brs - entity.name.function.brs
+               '       ^^^^ keyword.control.brs - entity.name.function.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `for` loops', async () => {
+            await testGrammar(`
+                for i = 0 to 10 step 2
+               '                     ^ constant.numeric.brs
+               '                ^^^^ keyword.control.brs - entity.name.function.brs
+               '             ^^ constant.numeric.brs
+               '          ^^ keyword.control.brs - entity.name.function.brs
+               '        ^ constant.numeric.brs
+               '    ^ entity.name.variable.local.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+                exit for
+               '^^^^^^^^ keyword.control.brs - entity.name.function.brs
+                end for
+               '    ^^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `for each` loops', async () => {
+            await testGrammar(`
+                for each item in items
+               '                 ^^^^^ entity.name.variable.local.brs
+               '              ^^ keyword.control.brs - entity.name.function.brs
+               '         ^^^^ entity.name.variable.local.brs
+               '^^^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `goto`', async () => {
+            await testGrammar(`
+                goto label
+               '     ^^^^^ entity.name.variable.local.brs
+               '^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `return` without parens', async () => {
+            await testGrammar(`
+                return
+               '^^^^^^ keyword.control.flow.return.brs
+            `);
+        });
+
+        it('colors `print` without parens', async () => {
+            await testGrammar(`
+                print "a" b
+               '          ^ entity.name.variable.local.brs
+               '      ^^^ string.quoted.double.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+    });
+
+    describe('keywords used as identifiers', () => {
+        it('colors `while` and `if` as properties', async () => {
+            await testGrammar(`
+                m.while = true
+               '          ^^^^ constant.language.boolean.true.brs
+               '  ^^^^^ variable.other.object.property.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+                m.if = true
+               '       ^^^^ constant.language.boolean.true.brs
+               '  ^^ variable.other.object.property.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+            `);
+        });
+
+        it('colors `while` and `if` as method calls', async () => {
+            await testGrammar(`
+                m.while(1)
+               '        ^ constant.numeric.brs
+               '  ^^^^^ entity.name.function.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+                m.if(1)
+               '     ^ constant.numeric.brs
+               '  ^^ entity.name.function.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+                x = a.while(1)
+               '            ^ constant.numeric.brs
+               '      ^^^^^ entity.name.function.brs - keyword.control.brs
+               '    ^ entity.name.variable.local.brs
+               '^ entity.name.variable.local.brs
+                x = a.if (1)
+               '          ^ constant.numeric.brs
+               '      ^^ entity.name.function.brs - keyword.control.brs
+               '    ^ entity.name.variable.local.brs
+               '^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors functions whose names start with a keyword', async () => {
+            await testGrammar(`
+                x = whileLoop(1)
+               '    ^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = ifReady(1)
+               '    ^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = elseifReady(1)
+               '    ^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+            `);
+        });
+
+        it('colors functions whose names end with a keyword', async () => {
+            await testGrammar(`
+                x = myif(1)
+               '    ^^^^ entity.name.function.brs - keyword.control.brs
+                x = mywhile(1)
+               '    ^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = endwhile(1)
+               '    ^^^^^^^^ entity.name.function.brs - keyword.control.brs
+            `);
+        });
+
+        it('colors variables whose names contain a keyword', async () => {
+            await testGrammar(`
+                x = whiled
+               '    ^^^^^^ entity.name.variable.local.brs
+               '^ entity.name.variable.local.brs
+                whileTrue = 1
+               '            ^ constant.numeric.brs
+               '^^^^^^^^^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('colors regular function calls', async () => {
+            await testGrammar(`
+                doSomething(1)
+               '            ^ constant.numeric.brs
+               '^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                doSomething (1)
+               '             ^ constant.numeric.brs
+               '^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                foo.bar(1)
+               '        ^ constant.numeric.brs
+               '    ^^^ entity.name.function.brs - keyword.control.brs
+               '^^^ entity.name.variable.local.brs
+            `);
+        });
+    });
+
+    describe('keywords followed by parens', () => {
+        it('colors `while (` with a space', async () => {
+            await testGrammar(`
+                while (true)
+               '       ^^^^ constant.language.boolean.true.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while(` with no space', async () => {
+            await testGrammar(`
+                while(true)
+               '      ^^^^ constant.language.boolean.true.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while` with multiple spaces before the paren', async () => {
+            await testGrammar(`
+                while   (x)
+               '         ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while` with a tab before the paren', async () => {
+            await testGrammar(`
+                while\t(x)
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while(` case-insensitively', async () => {
+            await testGrammar(`
+                WHILE(x > 1)
+               '          ^ constant.numeric.brs
+               '        ^ keyword.operator.brs
+               '      ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                While (a and b)
+               '             ^ entity.name.variable.local.brs
+               '         ^^^ keyword.operator.logical.word
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                wHiLe (x)
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors the condition inside `while (`', async () => {
+            await testGrammar(`
+                while (a = 1) or (b = 2)
+               '                      ^ constant.numeric.brs
+               '                    ^ keyword.operator.brs
+               '                  ^ entity.name.variable.local.brs
+               '              ^^ keyword.operator.logical.word
+               '           ^ constant.numeric.brs
+               '         ^ keyword.operator.brs
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors nested parens inside `while (`', async () => {
+            await testGrammar(`
+                while ((a))
+               '        ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a function call inside `while (`', async () => {
+            await testGrammar(`
+                while (foo(x))
+               '           ^ entity.name.variable.local.brs
+               '       ^^^ entity.name.function.brs - keyword.control.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `m` properties inside `while (`', async () => {
+            await testGrammar(`
+                while (m.isRunning)
+               '         ^^^^^^^^^ variable.other.object.property.brs
+               '       ^ keyword.other.this.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a string inside `while (`', async () => {
+            await testGrammar(`
+                while ("abc")
+               '       ^^^^^ string.quoted.double.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a function call after `while (...)`', async () => {
+            await testGrammar(`
+                while (x) and isReady()
+               '              ^^^^^^^ entity.name.function.brs - keyword.control.brs
+               '          ^^^ keyword.operator.logical.word
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a comment after `while (...)`', async () => {
+            await testGrammar(`
+                while (i < 10) ' comment
+               '               ^^^^^^^^^ comment.line.apostrophe.brs
+               '           ^^ constant.numeric.brs
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                while (x) ' if (y)
+               '          ^^^^^^^^ comment.line.apostrophe.brs - keyword.control.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a multi-line `while (` loop', async () => {
+            await testGrammar(`
+                while (x)
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                    print x
+               '          ^ entity.name.variable.local.brs
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+                    doWork(x)
+               '           ^ entity.name.variable.local.brs
+               '    ^^^^^^ entity.name.function.brs - keyword.control.brs
+                end while
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a single-line `while (` loop separated by colons', async () => {
+            await testGrammar(`
+                while (true): exit while: end while
+               '                              ^^^^^ keyword.control.brs - entity.name.function.brs
+               '                          ^^^ keyword.control.brs - entity.name.function.brs
+               '              ^^^^^^^^^^ keyword.control.brs - entity.name.function.brs
+               '       ^^^^ constant.language.boolean.true.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                while (i < 10): i++: end while
+               '                         ^^^^^ keyword.control.brs - entity.name.function.brs
+               '                     ^^^ keyword.control.brs - entity.name.function.brs
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors nested `while (` loops', async () => {
+            await testGrammar(`
+                while (a)
+               '       ^ entity.name.variable.local.brs
+               '^^^^^ keyword.control.brs - entity.name.function.brs
+                    while (b)
+               '           ^ entity.name.variable.local.brs
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+                        doWork()
+               '        ^^^^^^ entity.name.function.brs - keyword.control.brs
+                    end while
+               '        ^^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^^^ keyword.control.brs - entity.name.function.brs
+                end while
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors `while (` inside a function', async () => {
+            await testGrammar(`
+                sub main()
+               '    ^^^^ entity.name.function.brs
+               '^^^ keyword.declaration.function.brs
+                    while (m.count < 10)
+               '                     ^^ constant.numeric.brs
+               '             ^^^^^ variable.other.object.property.brs
+               '           ^ keyword.other.this.brs
+               '    ^^^^^ keyword.control.brs - entity.name.function.brs
+                        m.count++
+               '        ^ keyword.other.this.brs
+                    end while
+               '        ^^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^^^ keyword.control.brs - entity.name.function.brs
+                end sub
+               '^^^^^^^ keyword.declaration.function.brs
+            `);
+        });
+
+        it('colors `while (` after `if (...) then` on the same line', async () => {
+            await testGrammar(`
+                if (x) then while (y)
+               '                   ^ entity.name.variable.local.brs
+               '            ^^^^^ keyword.control.brs - entity.name.function.brs
+               '       ^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+                doWork(z)
+               '       ^ entity.name.variable.local.brs
+               '^^^^^^ entity.name.function.brs - keyword.control.brs
+            `);
+        });
+
+        it('colors `elseif(` and `elseif (`', async () => {
+            await testGrammar(`
+                elseif(x)
+               '       ^ entity.name.variable.local.brs
+               '^^^^^^ keyword.control.brs - entity.name.function.brs
+                elseif (x) then
+               '           ^^^^ keyword.control.brs - entity.name.function.brs
+               '        ^ entity.name.variable.local.brs
+               '^^^^^^ keyword.control.brs - entity.name.function.brs
+                ELSEIF (x) THEN
+               '           ^^^^ keyword.control.brs - entity.name.function.brs
+               '        ^ entity.name.variable.local.brs
+               '^^^^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('colors a full `if (`/`elseif (`/`else` block', async () => {
+            await testGrammar(`
+                if (a) then
+               '       ^^^^ keyword.control.brs - entity.name.function.brs
+               '    ^ entity.name.variable.local.brs
+               '^^ keyword.control.brs - entity.name.function.brs
+                    doA()
+               '    ^^^ entity.name.function.brs - keyword.control.brs
+                elseif (b) then
+               '           ^^^^ keyword.control.brs - entity.name.function.brs
+               '        ^ entity.name.variable.local.brs
+               '^^^^^^ keyword.control.brs - entity.name.function.brs
+                    doB()
+               '    ^^^ entity.name.function.brs - keyword.control.brs
+                else if (c) then
+               '            ^^^^ keyword.control.brs - entity.name.function.brs
+               '         ^ entity.name.variable.local.brs
+               '^^^^^^^ keyword.control.brs - entity.name.function.brs
+                    doC()
+               '    ^^^ entity.name.function.brs - keyword.control.brs
+                else
+               '^^^^ keyword.control.brs - entity.name.function.brs
+                    doD()
+               '    ^^^ entity.name.function.brs - keyword.control.brs
+                end if
+               '    ^^ keyword.control.brs - entity.name.function.brs
+               '^^^ keyword.control.brs - entity.name.function.brs
+            `);
+        });
+
+        it('does not color `while (` inside a string', async () => {
+            await testGrammar(`
+                x = "while (true)"
+               '    ^^^^^^^^^^^^^^ string.quoted.double.brs - keyword.control.brs entity.name.function.brs
+               '^ entity.name.variable.local.brs
+            `);
+        });
+
+        it('does not color `while (` inside a comment', async () => {
+            await testGrammar(`
+                x = 1 ' while (true)
+               '      ^^^^^^^^^^^^^^ comment.line.apostrophe.brs - keyword.control.brs entity.name.function.brs
+               '^ entity.name.variable.local.brs
+                rem while (true)
+               '^^^^^^^^^^^^^^^^ comment.line.rem.brs - keyword.control.brs entity.name.function.brs
+            `);
+        });
+
+        it('still colors `while(` and `elseif(` as method calls after a dot', async () => {
+            await testGrammar(`
+                m.while(1)
+               '  ^^^^^ entity.name.function.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+                node.elseif(1)
+               '     ^^^^^^ entity.name.function.brs - keyword.control.brs
+               '^^^^ entity.name.variable.local.brs
+                m.while (1)
+               '  ^^^^^ entity.name.function.brs - keyword.control.brs
+               '^ keyword.other.this.brs
+            `);
+        });
+
+        it('still colors functions containing `while` or `elseif` as function calls', async () => {
+            await testGrammar(`
+                x = whileLoop(1)
+               '    ^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = mywhile(1)
+               '    ^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = endwhile(1)
+               '    ^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = elseifReady(1)
+               '    ^^^^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = myelseif(1)
+               '    ^^^^^^^^ entity.name.function.brs - keyword.control.brs
+                x = while_(1)
+               '    ^^^^^^ entity.name.function.brs - keyword.control.brs
+            `);
+        });
+    });
 });
 
 const registries = new Cache();
