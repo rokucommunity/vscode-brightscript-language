@@ -2231,6 +2231,73 @@ describe('brightscript.tmlanguage.json', () => {
             `);
         });
 
+        it('does not color lines inside multi-line field initializers as fields', async () => {
+            await testGrammar(`
+                 class Cache
+                '      ^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     private data = {
+                '                 ^ keyword.operator.brs
+                '            ^^^^ variable.object.property.brs
+                '    ^^^^^^^ storage.modifier.brs
+                         channels: {}
+                '        ^^^^^^^^ entity.name.variable.local.brs - variable.object.property.brs
+                         items: createObject("roArray", 1, true)
+                '                                          ^^^^ constant.language.boolean.true.brs
+                '                                       ^ constant.numeric.brs
+                '                                    ^ string.quoted.double.brs
+                '                             ^^^^^^^ string.quoted.double.brs support.class.brs
+                '                            ^ string.quoted.double.brs
+                '               ^^^^^^^^^^^^ entity.name.function.brs
+                '        ^^^^^ entity.name.variable.local.brs
+                         name: m.top.name
+                '                    ^^^^ variable.other.object.property.brs
+                '                ^^^ keyword.other.this.brs
+                '              ^ keyword.other.this.brs
+                '        ^^^^ entity.name.variable.local.brs
+                     }
+                     private list = [
+                '                 ^ keyword.operator.brs
+                '            ^^^^ variable.object.property.brs
+                '    ^^^^^^^ storage.modifier.brs
+                         getValue()
+                '        ^^^^^^^^ entity.name.function.brs - variable.object.property.brs
+                     ]
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+            `);
+        });
+
+        it('colors union types on class and interface fields', async () => {
+            await testGrammar(`
+                 class Response
+                '      ^^^^^^^^ entity.name.type.class.brs
+                '^^^^^ storage.type.class.brs
+                     public payload as AccessTokenDetails or MfaTokenDetails = invalid
+                '                                                              ^^^^^^^ constant.language.null.brs
+                '                                                            ^ keyword.operator.brs
+                '                                            ^^^^^^^^^^^^^^^ support.type.brs entity.name.type.brs
+                '                                         ^^ keyword.operator.logical.word
+                '                      ^^^^^^^^^^^^^^^^^^ support.type.brs entity.name.type.brs
+                '                   ^^ keyword.control.as.brs
+                '           ^^^^^^^ variable.object.property.brs
+                '    ^^^^^^ storage.modifier.brs
+                 end class
+                '^^^^^^^^^ storage.type.class.brs
+                 interface SignInResponse
+                '          ^^^^^^^^^^^^^^ entity.name.type.interface.brs
+                '^^^^^^^^^ storage.type.interface.brs
+                     payload as AccessTokenDetails or MfaTokenDetails
+                '                                     ^^^^^^^^^^^^^^^ support.type.brs entity.name.type.brs
+                '                                  ^^ keyword.operator.logical.word
+                '               ^^^^^^^^^^^^^^^^^^ support.type.brs entity.name.type.brs
+                '            ^^ keyword.control.as.brs
+                '    ^^^^^^^ variable.object.property.brs
+                 end interface
+                '^^^^^^^^^^^^^ storage.type.interface.brs
+            `);
+        });
+
         it('scopes the whole class body as meta.class.brs', async () => {
             await testGrammar(`
                  class Person

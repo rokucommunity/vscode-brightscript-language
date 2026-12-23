@@ -561,8 +561,8 @@
             ]
         },
         "class_field": {
-            "comment": "A field inside a class body: `[public|protected|private] [optional] name [as type] [= value]`. `optional` is only a modifier when followed by the field name (i.e. `optional as string` is a field named `optional`)",
-            "begin": "(?i)^[ \\t]*(?:(public|protected|private)[ \\t]+(?=[a-z_]))?(?:(optional)[ \\t]+(?=[a-z_])(?!as[ \\t]+(?!as\\b)[a-z_]))?([a-z_][a-z0-9_]*)",
+            "comment": "A field inside a class body: `[public|protected|private] [optional] name [as type] [= value]`. `optional` is only a modifier when followed by the field name (i.e. `optional as string` is a field named `optional`). The name must be followed by `as`, `=`, a comment or EOL, so lines inside a multi-line initializer (`key: value`, `foo()`, `m.x`) are not mistaken for fields",
+            "begin": "(?i)^[ \\t]*(?:(public|protected|private)[ \\t]+(?=[a-z_]))?(?:(optional)[ \\t]+(?=[a-z_])(?!as[ \\t]+(?!as\\b)[a-z_]))?([a-z_][a-z0-9_]*)(?=[ \\t]*(?:as\\b|=|'|rem\\b|$))",
             "beginCaptures": {
                 "1": {
                     "name": "storage.modifier.brs"
@@ -588,14 +588,17 @@
             ]
         },
         "field_type": {
-            "comment": "The `as SomeType` portion of a class or interface field",
-            "match": "(?i)\\G[ \\t]*(as)\\b(?:[ \\t]+([a-z_][a-z0-9_.]*(?:\\[\\])*))?",
+            "comment": "The `as SomeType` portion of a class or interface field, including union types (`as A or B`)",
+            "match": "(?i)\\G[ \\t]*(as)\\b(?:[ \\t]+([a-z_][a-z0-9_.]*(?:\\[\\])*(?:[ \\t]+or[ \\t]+[a-z_][a-z0-9_.]*(?:\\[\\])*)*))?",
             "captures": {
                 "1": {
                     "name": "keyword.control.as.brs"
                 },
                 "2": {
                     "patterns": [
+                        {
+                            "include": "#keyword_logical_operator"
+                        },
                         {
                             "include": "#type_expression"
                         }
