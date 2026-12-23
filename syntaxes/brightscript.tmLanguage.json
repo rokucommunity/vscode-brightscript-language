@@ -150,33 +150,11 @@
         "regex": {
             "patterns": [
                 {
+                    "comment": "A `/` is division unless it's somewhere an expression can start: the beginning of a line, or after an operator, an opening bracket, or a reserved word",
                     "name": "string.regexp.brs",
-                    "begin": "(?<!\\+\\+|--|})(?<=[=(:,\\[?+!]|^return|[^\\._$[:alnum:]]return|^case|[^\\._$[:alnum:]]case|=>|&&|\\|\\||\\*\\/)\\s*(\\/)(?![\\/*])(?=(?:[^\\/\\\\\\[\\()]|\\\\.|\\[([^\\]\\\\]|\\\\.)+\\]|\\(([^\\)\\\\]|\\\\.)+\\))+\\/([gmixsuXUAJ]+|(?![\\/\\*])|(?=\\/\\*))(?!\\s*[a-zA-Z0-9_$]))",
+                    "begin": "(?:^|(?<=[=(\\[{,:;?+\\-*^<>\\\\])(?<!\\+\\+|--)|(?i:(?<=^(?:if|or)|[^.\\w](?:if|or)|^(?:and|not)|[^.\\w](?:and|not)|^(?:then|else)|[^.\\w](?:then|else)|^(?:print|while)|[^.\\w](?:print|while)|^(?:return|elseif)|[^.\\w](?:return|elseif))))\\s*(\\/)(?![\\/*])(?=(?:[^\\/\\\\\\[]|\\\\.|\\[([^\\]\\\\]|\\\\.)*\\])+\\/([gmixsuXUAJ]+|(?![\\/\\*])|(?=\\/\\*))(?!\\s*[a-zA-Z0-9_$]))",
                     "beginCaptures": {
                         "1": {
-                            "name": "punctuation.definition.string.begin.brs"
-                        }
-                    },
-                    "end": "(/)([gmixsuXUAJ]*)",
-                    "endCaptures": {
-                        "1": {
-                            "name": "punctuation.definition.string.end.brs"
-                        },
-                        "2": {
-                            "name": "keyword.other.brs"
-                        }
-                    },
-                    "patterns": [
-                        {
-                            "include": "#regexp"
-                        }
-                    ]
-                },
-                {
-                    "name": "string.regexp.brs",
-                    "begin": "((?<![_$[:alnum:])\\]]|\\+\\+|--|}|\\*\\/)|((?<=^return|[^\\._$[:alnum:]]return|^case|[^\\._$[:alnum:]]case))\\s*)\\/(?![\\/*])(?=(?:[^\\/\\\\\\[]|\\\\.|\\[([^\\]\\\\]|\\\\.)*\\])+\\/([gmixsuXUAJ]+|(?![\\/\\*])|(?=\\/\\*))(?!\\s*[a-zA-Z0-9_$]))",
-                    "beginCaptures": {
-                        "0": {
                             "name": "punctuation.definition.string.begin.brs"
                         }
                     },

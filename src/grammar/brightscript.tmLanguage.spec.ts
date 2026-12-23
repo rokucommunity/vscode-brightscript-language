@@ -339,6 +339,59 @@ describe('brightscript.tmlanguage.json', () => {
         `);
     });
 
+    it('does not color division as a regex literal', async () => {
+        //the full expression from https://github.com/rokucommunity/vscode-brightscript-language/issues/470
+        await testGrammar(`
+             width = ((1920 - (offset * 2)) / columns) - spacing + (spacing / (columns - 1))
+            '                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ source.brs - string.regexp.brs
+            '                                                               ^ keyword.operator.brs
+            '                                 ^^^^^^^ entity.name.variable.local.brs
+            '                               ^ keyword.operator.brs
+             height = width / (16 / 9)
+            '                     ^ keyword.operator.brs
+            '               ^ keyword.operator.brs
+            '         ^^^^^ entity.name.variable.local.brs
+            '^^^^^^ entity.name.variable.local.brs
+        `);
+
+        for (const operand of ['a', 'a!', 'a#', 'a%', 'a&', 'a$', '1', '1.', 'a[0]', 'a()', 'a.b', 'a.print', 'm.return', 'a.if', 'order', 'my_if']) {
+            const spaces = ' '.repeat(`x = ${operand}`.length);
+            await testGrammar(`
+             x = ${operand} / (b / (c))
+            '${spaces} ^^^^^^^^^^^^ source.brs - string.regexp.brs
+             x = ${operand}/(b/(c))
+            '${spaces}^^^^^^^^ source.brs - string.regexp.brs
+            `);
+        }
+    });
+
+    it('colors regex literals everywhere an expression can start', async () => {
+        const prefixes = [
+            'x =', 'x +=', 'x = [', 'x = [a,', 'x = { a:', 'x = y ?', 'x = y ? z :', 'x = y ??', 'x = y :', 'doSomething(', 'doSomething(a,', '?',
+            'print', 'PRINT', 'print a;', 'return', 'Return', 'if', 'If', 'if(', 'else if', 'elseif', 'while', 'while (', 'if a then', 'if a then b() else',
+            'if a and', 'if a or', 'if not', 'if a = b AND NOT'
+        ];
+        for (const prefix of prefixes) {
+            const spaces = ' '.repeat(prefix.length);
+            await testGrammar(`
+             ${prefix} /a(b)+/gi
+            '${spaces}        ^^ string.regexp.brs keyword.other.brs
+            '${spaces}       ^ string.regexp.brs punctuation.definition.string.end.brs
+            '${spaces}   ^^^ string.regexp.brs meta.group.regexp
+            '${spaces}  ^ string.regexp.brs
+            '${spaces} ^ string.regexp.brs punctuation.definition.string.begin.brs
+            `);
+            //the same thing, but at the very start of the line
+            await testGrammar(`\n${prefix} /a(b)+/gi\n'${spaces}^^^^^^^^^^ string.regexp.brs\n`);
+        }
+
+        await testGrammar(`
+             x = \`\${/a+/g}\`
+            '           ^ string.regexp.brs keyword.other.brs
+            '       ^^^^ string.regexp.brs
+        `);
+    });
+
     /**
      * @param test comment 123
      */
