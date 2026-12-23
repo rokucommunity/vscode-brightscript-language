@@ -824,6 +824,49 @@ describe('brightscript.tmlanguage.json', () => {
         `);
     });
 
+    it(`handles standalone comment inside enum block`, async () => {
+        // (an apostrophe comment line can't be used here because the test harness treats it as an assertion line, so use `rem`)
+        await testGrammar(`
+             enum DeviceContext
+            '     ^^^^^^^^^^^^^ entity.name.type.enum.brs
+            '^^^^ storage.type.enum.brs
+
+             rem This is a standalone comment
+            '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.rem.brs
+
+             value = 1
+            '        ^ constant.numeric.brs
+            '      ^ keyword.operator.assignment.brs
+            '^^^^^ variable.object.enummember.brs
+
+             end enum
+            '^^^^^^^^ storage.type.enum.brs
+        `);
+    });
+
+    it('handles `end sub` and `end function` preceded by a colon', async () => {
+        await testGrammar(`
+             if true then doSomething() : end sub
+            '                            ^^^^^^^^ keyword.declaration.function.brs
+        `);
+
+        await testGrammar(`
+             if true then doSomething() : end function
+            '                            ^^^^^^^^^^^^ keyword.declaration.function.brs
+        `);
+
+        //no whitespace between the colon and `end`
+        await testGrammar(`
+             x = 1:end sub
+            '      ^^^^^^^ keyword.declaration.function.brs
+        `);
+
+        await testGrammar(`
+             x = 1:end function
+            '      ^^^^^^^^^^^^ keyword.declaration.function.brs
+        `);
+    });
+
     it('handles named function declarations', async () => {
         await testGrammar(`
              sub write()

@@ -901,7 +901,7 @@
         },
         "end_function": {
             "name": "keyword.declaration.function.brs",
-            "match": "(?i)[ \\t]*end\\s*(sub|function)"
+            "match": "(?i)[ \\t]*(?<![\\w.])end\\s*(sub|function)\\b"
         },
         "inline_function_declaration": {
             "captures": {
@@ -1146,7 +1146,7 @@
                     "name": "keyword.control.brs"
                 }
             },
-            "match": "(?i:[^\\.\\w\\\"](then|stop|run|end|each|next|throw)(?!(\\s*:)|[\\d\\w_]))"
+            "match": "(?i:(?:^|[^\\.\\w\\\"])(then|stop|run|end(?!\\s+(?:sub|function)\\b)|each|next|throw)(?!(\\s*:)|[\\d\\w_]))"
         },
         "for_each": {
             "comment": "`for each item in list`. `in` is only a keyword here; elsewhere it is a valid variable or function name",
