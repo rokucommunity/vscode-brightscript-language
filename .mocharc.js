@@ -2,6 +2,7 @@ const nodeVersion = +process.versions.node.split('.')[0];
 const config = {
     spec: [
         'src/**/*.spec.ts',
+        'scripts/**/*.spec.ts',
         'webviews/src/**/*.spec.ts'
     ],
     require: [

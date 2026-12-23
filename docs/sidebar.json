@@ -50,6 +50,7 @@
             "items": [
                 { "file": "contributing/index.md", "label": "Getting Started" },
                 { "file": "contributing/developer-guidelines.md" },
+                { "file": "contributing/syntax-highlighting.md" },
                 { "file": "contributing/device-discovery.md", "label": "Device Discovery Internals" }
             ]
         },
