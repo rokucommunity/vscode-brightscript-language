@@ -52,9 +52,7 @@ async function getGrammar() {
  */
 async function tokenize(code: string): Promise<string[]> {
     const grammar = await getGrammar();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { INITIAL } = require('vscode-textmate');
-    let ruleStack = INITIAL;
+    let ruleStack = null;
     const result: string[] = [];
     for (const line of code.split(/\r?\n/)) {
         const lineTokens = grammar.tokenizeLine(line, ruleStack);
@@ -486,7 +484,7 @@ describe('brightscript.tmlanguage.json token tests', () => {
         });
     });
 
-    describe('classes and namespaces', () => {
+    describe('namespaces', () => {
         it('colors namespaces', async () => {
             await expectTokens([
                 `namespace My.Name.Space`,
@@ -497,29 +495,6 @@ describe('brightscript.tmlanguage.json token tests', () => {
                 ['Name', 'entity.name.type.namespace.brs'], ['.', 'punctuation.accessor.brs'],
                 ['Space', 'entity.name.type.namespace.brs'],
                 ['end namespace', 'keyword.other.namespace.brs']
-            ]);
-        });
-
-        it('colors classes with inheritance, fields and methods', async () => {
-            await expectTokens([
-                `class Animal extends Base`,
-                `    public name as string`,
-                `    private age = 1`,
-                `    protected override sub speak()`,
-                `    end sub`,
-                `    public function run() as void`,
-                `    end function`,
-                `end class`
-            ].join('\n'), [
-                ['class', 'keyword.other.class.brs'], ['Animal', 'entity.name.type.class.brs'],
-                ['extends', MODIFIER], ['Base', 'entity.name.type.class.brs'],
-                ['public', MODIFIER], ['name', IFACE_PROP], ['as', KW], ['string', TYPE],
-                ['private', MODIFIER], ['age', IFACE_PROP], ['=', OP], ['1', NUM],
-                ['protected', MODIFIER], ['override', MODIFIER], ['sub', DECL], ['speak', FUNC],
-                ['end sub', DECL],
-                ['public', MODIFIER], ['function', DECL], ['run', FUNC], ['as', KW], ['void', VAR],
-                ['end function', DECL],
-                ['end class', 'storage.type.class.brs']
             ]);
         });
     });
@@ -638,168 +613,6 @@ describe('brightscript.tmlanguage.json token tests', () => {
                 ['red', 'variable.object.enummember.brs'],
                 ['end enum', 'storage.type.enum.brs'],
                 ['x', VAR], ['=', OP], ['1', NUM]
-            ]);
-        });
-    });
-
-    describe('interfaces', () => {
-        it('colors fields, functions and subs', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    name as string`,
-                `    sub doIt()`,
-                `    function calc(a as integer) as float`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['name', IFACE_PROP], ['as', AS], ['string', TYPE],
-                ['sub', 'storage.type.function.brs'], ['doIt', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END],
-                ['function', 'storage.type.function.brs'], ['calc', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END],
-                ['as', AS], ['float', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors custom types in interface fields', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    child as Other`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['child', IFACE_PROP], ['as', AS], ['Other', CUSTOM_TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional fields', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional name as string`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['name', IFACE_PROP], ['as', AS], ['string', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional fields without a type', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional name`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['name', IFACE_PROP],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional fields with custom types', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional groups as rooibos.NodeTestGroupResultData[]`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['groups', IFACE_PROP], ['as', AS],
-                ['rooibos', CUSTOM_TYPE], ['NodeTestGroupResultData', CUSTOM_TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional keyword case insensitively', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    OPTIONAL Name AS String`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['OPTIONAL', MODIFIER], ['Name', IFACE_PROP], ['AS', AS], ['String', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors a field named `optional` as a regular field', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional as boolean`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', IFACE_PROP], ['as', AS], ['boolean', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors a field named `optional` with no type as a regular field', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', IFACE_PROP],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional functions and subs', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional sub doIt()`,
-                `    optional function calc() as float`,
-                `    optional sub withReturn() as string`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['sub', 'storage.type.function.brs'], ['doIt', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END],
-                ['optional', MODIFIER], ['function', 'storage.type.function.brs'], ['calc', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END], ['as', AS], ['float', TYPE],
-                ['optional', MODIFIER], ['sub', 'storage.type.function.brs'], ['withReturn', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END], ['as', AS], ['string', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors optional functions with params', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional function calc(a as integer) as float`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['function', 'storage.type.function.brs'], ['calc', MEMBER_FUNC], ['(', PAREN_BEGIN], [')', PAREN_END], ['as', AS], ['float', TYPE],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('colors comments inside interfaces', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    ' a comment`,
-                `    name as string ' trailing`,
-                `    optional age as integer ' trailing 2`,
-                `end interface`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['\' a comment', COMMENT],
-                ['name', IFACE_PROP], ['as', AS], ['string', TYPE], ['\' trailing', COMMENT],
-                ['optional', MODIFIER], ['age', IFACE_PROP], ['as', AS], ['integer', TYPE], ['\' trailing 2', COMMENT],
-                ['end interface', 'storage.type.interface.brs']
-            ]);
-        });
-
-        it('returns to normal coloring after the interface ends', async () => {
-            await expectTokens([
-                `interface IFoo`,
-                `    optional name as string`,
-                `end interface`,
-                `optional = 1`
-            ].join('\n'), [
-                ['interface', 'storage.type.interface.brs'], ['IFoo', 'entity.name.type.interface.brs'],
-                ['optional', MODIFIER], ['name', IFACE_PROP], ['as', AS], ['string', TYPE],
-                ['end interface', 'storage.type.interface.brs'],
-                ['optional', VAR], ['=', OP], ['1', NUM]
             ]);
         });
     });

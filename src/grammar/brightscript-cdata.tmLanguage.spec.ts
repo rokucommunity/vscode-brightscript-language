@@ -153,7 +153,8 @@ async function testGrammar(testCaseText: string) {
     testCaseText = `' SYNTAX TEST "text.xml" +AllowMiddleLineAssertions` + testCaseText;
     const registry = registries.getOrAdd('cdata', createRegistryWithInjections);
     const testCase = parseGrammarTestCase(testCaseText);
-    const result = await runGrammarTestCase(registry, testCase);
+    //vscode-tmgrammar-test has its own (older) copy of vscode-textmate, so the types don't match
+    const result = await runGrammarTestCase(registry as any, testCase);
     if (result.length > 0) {
         const text = getErrorResultText('test.xml', testCase, result);
         throw new Error(`\nFound ${result.length} issues with grammar:\n${text}`);
