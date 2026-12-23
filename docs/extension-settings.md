@@ -1234,6 +1234,13 @@ Sets the maximum number of 'extension.brightscript.sendRemoteText' commands to r
 **Type:** `number` · **Default:** `30`
 <!-- generated:end -->
 
+### `brightscript.rokuDeviceView.screenshotCaptureDelay`
+<!-- generated:start -->
+The delay in milliseconds between consecutive Device View screenshots for LAN devices
+
+**Type:** `number` · **Default:** `500`
+<!-- generated:end -->
+
 ### `brightscript.remoteControlMode.enableActiveAnimation`
 <!-- generated:start -->
 Enables or disables visual animations related to the remote control mode button
