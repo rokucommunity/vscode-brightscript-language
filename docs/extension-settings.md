@@ -526,6 +526,62 @@ Show Roku Cloud Emulator devices in the Devices view.
 **Type:** `boolean` · **Default:** `true`
 <!-- generated:end -->
 
+## Device View
+
+### `brightscript.deviceView.screenshotSource`
+<!-- generated:start -->
+Where the Device View gets its picture. Run **BrightScript: Device View: Select Screenshot Source** to pick a capture device and check that ffmpeg is installed.
+
+**Type:** `string` · **Default:** `"roku"`
+
+Allowed values:
+
+- `"roku"`: Use the Roku's screenshot API. Needs a sideloaded dev channel, refreshes about once a second, and pauses while deploying.
+- `"captureDevice"`: Stream live video from an HDMI capture device through ffmpeg. Works without a sideloaded channel and keeps running during deploys.
+<!-- generated:end -->
+
+### `brightscript.deviceView.captureDevice.device`
+<!-- generated:start -->
+The video capture device to stream from when `#brightscript.deviceView.screenshotSource#` is `captureDevice`. Windows: the DirectShow device name. macOS: the AVFoundation device name. Linux: the device path, such as `/dev/video0`. Use **Device View: Select Screenshot Source** to choose from a list.
+
+**Type:** `string` · **Default:** `""`
+<!-- generated:end -->
+
+### `brightscript.deviceView.captureDevice.ffmpegPath`
+<!-- generated:start -->
+Path to the ffmpeg executable. Leave empty to search your PATH and common install locations (winget, Chocolatey, Scoop, Homebrew, apt).
+
+**Type:** `string` · **Default:** `""`
+<!-- generated:end -->
+
+### `brightscript.deviceView.captureDevice.frameRate`
+<!-- generated:start -->
+Frames per second to capture. Lower it to reduce CPU usage. On macOS and Linux this must be a frame rate the device supports.
+
+**Type:** `number` · **Default:** `30`
+<!-- generated:end -->
+
+### `brightscript.deviceView.captureDevice.resolution`
+<!-- generated:start -->
+Resolution the captured video is scaled to before it is sent to the Device View. Higher resolutions are sharper but use more CPU and can add latency.
+
+**Type:** `string` · **Default:** `"1280x720"`
+
+Allowed values:
+
+- `"640x360"`
+- `"960x540"`
+- `"1280x720"`
+- `"1920x1080"`
+<!-- generated:end -->
+
+### `brightscript.deviceView.captureDevice.extraInputArgs`
+<!-- generated:start -->
+Advanced: extra ffmpeg arguments inserted before `-i`, for devices that need a specific mode. Example: `["-video_size", "1920x1080", "-input_format", "mjpeg"]`.
+
+**Type:** `string[]` · **Default:** `[]`
+<!-- generated:end -->
+
 ## Device Quick Pick
 
 ### `brightscript.deviceQuickPick.filters.devModeEnabled`
