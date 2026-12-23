@@ -27,6 +27,17 @@ npm run build
 
 Open the folder in VS Code, pick the **Extension** launch configuration in the Run and Debug view, and press **F5**. That opens a second VS Code window (the Extension Development Host) with your build of the extension loaded. To debug roku-debug or the language server at the same time, use one of the combined launch configurations, like **Extension + Debug Server**.
 
+### HTTPS requests hang when debugging with F5
+On Windows and macOS, a VS Code bug makes every HTTPS request from the extension hang while you're debugging it with **F5**. For example, the Cloud Emulator panel never loads its devices. Installed extensions and **Run Without Debugging** (Ctrl+F5) aren't affected.
+
+To fix it, add this to your VS Code **user** settings, then restart the debug session:
+
+```json
+"http.systemCertificatesNode": false
+```
+
+This happens because F5 starts the extension host with `--inspect-brk`, which freezes new worker threads until a debugger releases them, and VS Code's debugger doesn't. VS Code loads your system certificates in one of those workers, and HTTPS requests wait for it. The setting loads the same certificates without a worker. Any worker thread that the extension itself starts in the extension host also freezes under F5.
+
 ### Working on the other projects too
 To change one of the projects above and see the result in the extension, link local copies of them. This command clones all of them next to this repo, builds them, and points this project at the local copies:
 
