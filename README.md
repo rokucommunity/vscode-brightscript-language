@@ -9,7 +9,7 @@ Write, run and debug Roku apps without leaving VS Code.
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/RokuCommunity.brightscript.svg?logo=visual-studio-code&label=VSCode)](https://marketplace.visualstudio.com/items?itemName=RokuCommunity.brightscript)
 [![OpenVSX](https://img.shields.io/open-vsx/v/RokuCommunity/brightscript.svg?label=OpenVSX)](https://open-vsx.org/extension/RokuCommunity/brightscript)
 [![license](https://img.shields.io/github/license/rokucommunity/vscode-brightscript-language.svg)](LICENSE)
-[![docs](https://img.shields.io/badge/docs-rokucommunity.github.io-662d91)](https://rokucommunity.github.io/vscode-brightscript-language/)
+[![docs](https://img.shields.io/badge/docs-662d91?logo=readthedocs&logoColor=white)](https://rokucommunity.github.io/vscode-brightscript-language/)
 [![Slack](https://img.shields.io/badge/Slack-RokuCommunity-4A154B?logo=slack)](https://join.slack.com/t/rokudevelopers/shared_invite/zt-4vw7rg6v-NH46oY7hTktpRIBM_zGvwA)
 
 BrightScript Language packages your app, installs it on a Roku device and attaches a debugger, all with one press of **F5**. Stop on breakpoints, step through code, inspect variables and run BrightScript in the debug console while the app is paused. While it runs, the sidebar shows its live screen, its SceneGraph node tree, its registry and the files on the device.
