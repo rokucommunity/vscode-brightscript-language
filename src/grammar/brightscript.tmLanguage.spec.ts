@@ -1,7 +1,9 @@
 import { Cache } from 'brighterscript/dist/Cache';
 import { createRegistry, parseGrammarTestCase, runGrammarTestCase } from 'vscode-tmgrammar-test/dist/src/unit/index.js';
 import { getErrorResultText } from './grammerTestHelpers.spec';
-import { standardizePath as s } from 'brighterscript';
+import { standardizePath as s, Lexer, TokenKind, AllowedLocalIdentifiers, DisallowedLocalIdentifiersText } from 'brighterscript';
+import { expect } from 'chai';
+import * as fsExtra from 'fs-extra';
 
 const brightscriptTmlanguagePath = s`${__dirname}/../../syntaxes/brightscript.tmLanguage.json`;
 
@@ -3135,6 +3137,59 @@ describe('brightscript.tmlanguage.json', () => {
             '  ^^^^^^ entity.name.function.brs
             '^ keyword.other.this.brs
         `);
+    });
+
+    describe('function_call keyword exclusions', () => {
+        /**
+         * The keywords that `function_call` refuses to color as a function call when followed by `(`
+         */
+        function getExcludedKeywords() {
+            const grammar = JSON.parse(fsExtra.readFileSync(brightscriptTmlanguagePath).toString());
+            return /\(\?:([a-z|]+)\)/.exec(grammar.repository.function_call.match)[1].split('|');
+        }
+
+        it('only excludes words that BrighterScript never allows as a variable or function name', () => {
+            //if bsc accepts a word as a name (like `in`), then `word(1)` is a real call and must keep the function call color.
+            //A word is safe to exclude if bsc reports it as a reserved identifier, or never lexes it as something a name can be
+            //(i.e. `mod` lexes as an operator, and `elseif` as `else` + `if`)
+            const allowedLocalIdentifiers = new Set<TokenKind>(AllowedLocalIdentifiers);
+            for (const word of getExcludedKeywords()) {
+                const kind = Lexer.scan(word).tokens[0].kind;
+                const isReserved = DisallowedLocalIdentifiersText.has(word) || (kind !== TokenKind.Identifier && !allowedLocalIdentifiers.has(kind));
+                expect(isReserved, `'${word}' can be a variable or function name in BrighterScript, so '${word}(1)' is a real function call`).to.be.true;
+            }
+        });
+
+        it('does not exclude `in`, which is a valid variable and function name', () => {
+            expect(getExcludedKeywords()).not.to.include('in');
+        });
+
+        it('does not color any excluded keyword followed by a paren as a function call', async () => {
+            for (const word of getExcludedKeywords()) {
+                await testGrammar(`
+                     x = ${word}(1)
+                    '    ${'^'.repeat(word.length)} source.brs - entity.name.function.brs
+                `);
+            }
+        });
+
+        it('colors excluded keywords as function calls when they are object members', async () => {
+            for (const word of getExcludedKeywords()) {
+                await testGrammar(`
+                     node.${word}(1)
+                    '     ${'^'.repeat(word.length)} entity.name.function.brs
+                `);
+            }
+        });
+
+        it('colors calls to functions named like non-reserved keywords as function calls', async () => {
+            for (const word of ['in', 'try', 'catch', 'const', 'continue', 'optional', 'override', 'type', 'tab', 'pos', 'box', 'eval']) {
+                await testGrammar(`
+                     x = ${word}(1)
+                    '    ${'^'.repeat(word.length)} entity.name.function.brs
+                `);
+            }
+        });
     });
 });
 

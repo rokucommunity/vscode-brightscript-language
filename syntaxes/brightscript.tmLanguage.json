@@ -810,8 +810,8 @@
             "name": "comment.line.apostrophe.brs"
         },
         "keyword_logical_operator": {
-            "comment": "Capture logical operators. ",
-            "match": "(?i:\\b(and|or|not)\\b)",
+            "comment": "Capture logical operators, but not object members named like them (i.e. `node.and()`)",
+            "match": "(?i:(?<!\\.)\\b(and|or|not)\\b)",
             "name": "keyword.operator.logical.word"
         },
         "keyword_return": {
