@@ -15,8 +15,6 @@ const grammarPath = s`${__dirname}/../../syntaxes/brightscript.tmLanguage.json`;
 
 const VAR = 'entity.name.variable.local.brs';
 const FUNC = 'entity.name.function.brs';
-const MEMBER_FUNC = 'entity.name.function.member.brs';
-const CUSTOM_TYPE = 'support.type.brs entity.name.type.brs';
 const OP = 'keyword.operator.brs';
 const LOGICAL = 'keyword.operator.logical.word';
 const NUM = 'constant.numeric.brs';
@@ -35,10 +33,6 @@ const REM = 'comment.line.rem.brs';
 const TRUE = 'constant.language.boolean.true.brs';
 const FALSE = 'constant.language.boolean.false.brs';
 const NULL = 'constant.language.null.brs';
-const MODIFIER = 'storage.modifier.brs';
-const IFACE_PROP = 'variable.object.property.brs';
-const PAREN_BEGIN = 'punctuation.definition.parameters.begin.brs';
-const PAREN_END = 'punctuation.definition.parameters.end.brs';
 
 let registryPromise: Promise<any>;
 async function getGrammar() {
