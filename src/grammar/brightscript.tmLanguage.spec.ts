@@ -1690,6 +1690,47 @@ describe('brightscript.tmlanguage.json', () => {
         await testRokuClass('  roAudioMetadata   ');
 
     });
+
+    it('colors keywords followed by parens as keywords rather than function calls', async () => {
+        await testGrammar(`
+             print("hello")
+            '      ^^^^^^^ string.quoted.double.brs
+            '^^^^^ keyword.control.brs - entity.name.function.brs
+             return(1)
+            '       ^ constant.numeric.brs
+            '^^^^^^ keyword.control.flow.return.brs - entity.name.function.brs
+             return (a + b)
+            '            ^ entity.name.variable.local.brs
+            '          ^ keyword.operator.brs
+            '        ^ entity.name.variable.local.brs
+            '^^^^^^ keyword.control.flow.return.brs - entity.name.function.brs
+             while(x < 1)
+            '          ^ constant.numeric.brs
+            '        ^ keyword.operator.brs
+            '      ^ entity.name.variable.local.brs
+            '^^^^^ keyword.control.brs - entity.name.function.brs
+             end while
+            '    ^^^^^ keyword.control.brs
+            '^^^ keyword.control.brs
+             x = 5 mod(2)
+            '          ^ constant.numeric.brs
+            '      ^^^ keyword.operator.brs - entity.name.function.brs
+            '    ^ constant.numeric.brs
+            '  ^ keyword.operator.brs
+            '^ entity.name.variable.local.brs
+        `);
+    });
+
+    it('colors object methods named like keywords as function calls', async () => {
+        await testGrammar(`
+             node.print()
+            '     ^^^^^ entity.name.function.brs
+            '^^^^ entity.name.variable.local.brs
+             m.return()
+            '  ^^^^^^ entity.name.function.brs
+            '^ keyword.other.this.brs
+        `);
+    });
 });
 
 const registries = new Cache();

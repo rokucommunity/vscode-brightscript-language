@@ -714,7 +714,8 @@
                     "name": "entity.name.function.brs"
                 }
             },
-            "match": "(?i:\\b([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
+            "comment": "Keywords like `print(`, `return(` and `while(` are not function calls, unless they are members of an object (i.e. `node.print()`)",
+            "match": "(?i:\\b(?!(?<!\\.)(?:return|print|while|elseif|else|then|to|step|in|and|or|not|mod|goto|throw|each|exit|end)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
         },
         "function_declaration": {
             "captures": {
