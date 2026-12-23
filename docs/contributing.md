@@ -62,6 +62,16 @@ You only need to install local copies of projects you actually want to work on. 
     ```
  1. You're all set! Open the `vscode-brightscript-language` folder in vscode to start debugging. 
 
+### HTTPS requests hang when debugging with F5
+On Windows and macOS, a VS Code bug makes every HTTPS request from the extension hang while you're debugging it with F5 (for example, the Cloud Emulator panel never loads its devices). It doesn't affect installed extensions or "Run Without Debugging" (Ctrl+F5).
+
+To fix it, add this to your VS Code **user** settings, then restart the debug session:
+```json
+"http.systemCertificatesNode": false
+```
+
+This happens because F5 starts the extension host with `--inspect-brk`, which freezes new worker threads until a debugger releases them, and VS Code's debugger doesn't. VS Code loads your system certificates in one of those workers, and HTTPS requests wait for it. The setting loads the same certificates without a worker. Any worker thread that the extension itself starts in the extension host will also freeze under F5.
+
 View our [developer guidelines](https://github.com/RokuCommunity/vscode-brightscript-language/blob/master/developer-guidelines.md) for more information on how to contribute to this extension.
 
 You can also chat with us [on slack](https://join.slack.com/t/rokudevelopers/shared_invite/zt-4vw7rg6v-NH46oY7hTktpRIBM_zGvwA). (We're in the #vscode-bs-lang-ext channel).

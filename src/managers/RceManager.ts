@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { EventEmitter } from 'eventemitter3';
 import { RceManagementClient, isRceManagementApiError } from 'roku-deploy';
 import type { DeviceType, IceServer, User } from 'roku-deploy';
+import { util } from '../util';
 
 /**
  * Owns the Roku Cloud Emulator (RCE) accounts and the shared management-api client.
@@ -258,7 +259,11 @@ export class RceManager {
         let cancellationListener: vscode.Disposable | undefined;
         const giveUp = new Promise<TokenValidationResult>((resolve) => {
             timeoutId = setTimeout(() => {
-                resolve({ outcome: 'unreachable', message: `no response after ${RceManager.tokenValidationTimeoutMs / 1000} seconds` });
+                resolve({
+                    outcome: 'unreachable',
+                    message: `no response after ${RceManager.tokenValidationTimeoutMs / 1000} seconds`,
+                    advice: util.getFrozenHttpsAdvice()
+                });
             }, RceManager.tokenValidationTimeoutMs);
             cancellationListener = cancellationToken.onCancellationRequested(() => resolve({ outcome: 'cancelled' }));
         });
@@ -322,7 +327,7 @@ export class RceManager {
             //the token itself may be fine; let the user keep it rather than throwing their paste away
             const saveAnywayLabel = 'Save Without Validating';
             const choice = await vscode.window.showWarningMessage(
-                `Could not reach the Cloud Emulator API to validate the token (${validation.message}). Check your network or proxy settings.`,
+                `Could not reach the Cloud Emulator API to validate the token (${validation.message}). ${validation.advice ?? 'Check your network or proxy settings.'}`,
                 saveAnywayLabel
             );
             if (choice !== saveAnywayLabel) {
@@ -434,7 +439,7 @@ export class RceDeviceNotRunningError extends Error {
 type TokenValidationResult =
     | { outcome: 'valid'; user: User }
     | { outcome: 'rejected'; message: string }
-    | { outcome: 'unreachable'; message: string }
+    | { outcome: 'unreachable'; message: string; advice?: string }
     | { outcome: 'cancelled' };
 
 export interface RceAccount {

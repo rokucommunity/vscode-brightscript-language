@@ -4,6 +4,7 @@ import { RceManagementApiError } from 'roku-deploy';
 import type { RceManagementClient } from 'roku-deploy';
 import { vscode } from '../mockVscode.spec';
 import { RceDeviceNotRunningError, RceManager } from './RceManager';
+import { util } from '../util';
 
 const sinon = createSandbox();
 
@@ -191,6 +192,15 @@ describe('RceManager', () => {
             clock.tick(RceManager['tokenValidationTimeoutMs']);
             const result = await pending;
             expect(result.outcome).to.equal('unreachable');
+        });
+
+        it('passes along the debugging advice when the api never answers', async () => {
+            sinon.stub(util, 'getFrozenHttpsAdvice').returns('change this setting');
+            sinon.stub(manager, 'validateToken').returns(new Promise<never>(() => { }));
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const pending = manager['validateTokenWithTimeout']('token-good', notCancelled);
+            clock.tick(RceManager['tokenValidationTimeoutMs']);
+            expect(await pending).to.include({ outcome: 'unreachable', advice: 'change this setting' });
         });
 
         it('stops waiting as soon as the user cancels', async () => {

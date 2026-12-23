@@ -641,7 +641,7 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
         return util.withTimeout(
             promise,
             RceManagementViewProvider.apiTimeoutMs,
-            `Could not reach the Cloud Emulator API (no response after ${RceManagementViewProvider.apiTimeoutMs / 1000} seconds). Check your network or proxy settings, then refresh.`
+            `Could not reach the Cloud Emulator API (no response after ${RceManagementViewProvider.apiTimeoutMs / 1000} seconds). ${util.getFrozenHttpsAdvice() ?? 'Check your network or proxy settings, then refresh.'}`
         );
     }
 
