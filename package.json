@@ -621,6 +621,26 @@
                     "command": "extension.brightscript.devicesView.deviceMenu.refreshDevice",
                     "when": "view == devicesView && viewItem =~ /^device\\b/",
                     "group": "6_device_management@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "view == devicesView && viewItem =~ /-notHidden\\b/",
+                    "group": "7_visibility@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
+                    "group": "7_visibility@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "view == devicesView && viewItem =~ /-notHidden\\b/",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
+                    "group": "inline@1"
                 }
             ],
             "explorer/context": [
@@ -746,6 +766,20 @@
                     "command": "extension.brightscript.devicesView.toggleFilter.cloud.active",
                     "when": "brightscript.devicesView.filter.cloud",
                     "group": "5_kind@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                    "when": "!brightscript.devicesView.filter.hidden",
+                    "group": "6_hidden@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
+                    "when": "brightscript.devicesView.filter.hidden",
+                    "group": "6_hidden@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.unhideAllDevices",
+                    "group": "6_hidden@2"
                 },
                 {
                     "command": "extension.brightscript.devicesView.resetFilters",
@@ -907,6 +941,22 @@
                 },
                 {
                     "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
                     "when": "false"
                 }
             ]
@@ -2852,6 +2902,12 @@
                         "default": true,
                         "description": "Show Roku Cloud Emulator devices in the Devices view.",
                         "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.hidden": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices you have hidden in the Devices view. Hide a device with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
+                        "scope": "application"
                     }
                 }
             },
@@ -2923,6 +2979,12 @@
                         "type": "boolean",
                         "default": true,
                         "description": "Show Roku Cloud Emulator devices in the device quick pick.",
+                        "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.hidden": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices you have hidden in the device quick pick. Hide a device in the Devices view with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
                         "scope": "application"
                     }
                 }
@@ -4254,6 +4316,21 @@
                 "category": "BrightScript"
             },
             {
+                "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                "title": "☐ Hidden",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
+                "title": "☑ Hidden",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.unhideAllDevices",
+                "title": "Unhide All Devices",
+                "category": "BrightScript"
+            },
+            {
                 "command": "extension.brightscript.devicesView.resetFilters",
                 "title": "Reset Filters",
                 "category": "BrightScript"
@@ -4405,6 +4482,18 @@
             {
                 "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
                 "title": "📁 Edit in Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                "title": "⊘ Hide Device",
+                "icon": "$(eye-closed)",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                "title": "⊙ Unhide Device",
+                "icon": "$(eye)",
                 "category": "BrightScript"
             },
             {
