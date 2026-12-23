@@ -21,6 +21,9 @@ import type { DevicesViewProvider } from './viewProviders/DevicesViewProvider';
 import { DEVICE_FILTER_KEYS } from './deviceFilters';
 import { rokuDeploy, isLocalDeviceConfig } from 'roku-deploy';
 import type { DeviceConfig, RemoteKeyText } from 'roku-deploy';
+import { createLogger } from './logging';
+
+const logger = createLogger('BrightScriptCommands');
 
 export class BrightScriptCommands {
 
@@ -86,7 +89,7 @@ export class BrightScriptCommands {
                 placeholder: 'Press enter to send all typed characters to the Roku',
                 items: items
             });
-            console.log('userInput', stuffUserTyped);
+            logger.log('userInput', stuffUserTyped);
 
             if (stuffUserTyped) {
                 new GlobalStateManager(this.context).addTextHistory(stuffUserTyped);
@@ -99,7 +102,7 @@ export class BrightScriptCommands {
                 //         fallbackToHttp = false;
                 //     }
                 // } catch (error) {
-                //     console.error(error);
+                //     logger.error(error);
                 //     // Let this fallback to the old HTTP based logic
                 // }
 
@@ -379,7 +382,7 @@ export class BrightScriptCommands {
         this.registerCommand('copyToClipboard', async (value: string) => {
             try {
                 if (util.isNullish(value)) {
-                    throw new Error('Cannot copy ${value} to clipboard');
+                    throw new Error(`Cannot copy ${value} to clipboard`);
                 }
                 await vscode.env.clipboard.writeText(value?.toString());
                 await vscode.window.showInformationMessage(`Copied to clipboard: ${value}`);
@@ -872,7 +875,7 @@ export class BrightScriptCommands {
 
         const device = await this.resolveActiveDeviceConfig(target);
         if (device) {
-            console.log('sending keypress', key);
+            logger.log('sending keypress', key);
             //keyPress enforces the canonical RemoteKeyText names at the type level, but this sends
             //dynamic keys - command-supplied names and `Lit_`-prefixed literal characters - so cast
             //rather than narrow what we can send
@@ -1157,6 +1160,7 @@ export class BrightScriptCommands {
             this.registerCommand(`devicesView.toggleFilter.${key}.active`, handler);
         }
         this.registerCommand('devicesView.resetFilters', () => devicesViewProvider.resetFilters());
+        this.registerCommand('devicesView.unhideAllDevices', () => this.deviceManager.unhideAllDevices());
         // These also appear in the command palette, where there's no tree element; resolving
         // a missing/unknown key to undefined lets `restartDevice`/`checkForUpdates` fall back
         // to the active device or device picker.
@@ -1240,6 +1244,12 @@ export class BrightScriptCommands {
         });
         this.registerCommand('devicesView.deviceMenu.editInWorkspaceSettings', (element?: { key?: string }) => {
             return vscode.commands.executeCommand('extension.brightscript.editDeviceInWorkspaceSettings', element);
+        });
+        this.registerCommand('devicesView.deviceMenu.hideDevice', (element?: { key?: string }) => {
+            return element?.key ? this.deviceManager.hideDevice(element.key) : undefined;
+        });
+        this.registerCommand('devicesView.deviceMenu.unhideDevice', (element?: { key?: string }) => {
+            return element?.key ? this.deviceManager.unhideDevice(element.key) : undefined;
         });
     }
 

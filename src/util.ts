@@ -290,6 +290,45 @@ class Util {
     /**
      * Get a promise that resolves after the given number of milliseconds.
      */
+    /**
+     * Settles with the promise, or rejects with `message` if it hasn't settled within `milliseconds`.
+     * The underlying work is not cancelled; its late result is ignored.
+     */
+    public async withTimeout<T>(promise: Promise<T>, milliseconds: number, message: string): Promise<T> {
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                promise,
+                new Promise<never>((resolve, reject) => {
+                    timeoutId = setTimeout(() => reject(new Error(message)), milliseconds);
+                })
+            ]);
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    /**
+     * Advice for an https request that timed out because this extension is being debugged with F5, or
+     * undefined when that can't be the cause (always the case for an installed extension).
+     *
+     * F5 starts the extension host with `--inspect-brk`, which freezes every worker thread until a
+     * debugger releases it, and vscode's debugger never does. On Windows and macOS, vscode loads the
+     * system certificates in a worker and holds every https request until it finishes.
+     */
+    public getFrozenHttpsAdvice(): string | undefined {
+        const isPausedForDebugger = process.execArgv.some(arg => arg.startsWith('--inspect-brk'));
+        const loadsCertificatesInWorker = process.platform === 'win32' || process.platform === 'darwin';
+        if (!isPausedForDebugger || !loadsCertificatesInWorker) {
+            return undefined;
+        }
+        const httpConfig = this.getConfiguration('http');
+        if (httpConfig.get('systemCertificates') !== true || httpConfig.get('systemCertificatesNode') !== true) {
+            return undefined;
+        }
+        return 'This is probably a VS Code bug that blocks all HTTPS requests while debugging this extension with F5. To fix it, add "http.systemCertificatesNode": false to your VS Code user settings, then restart the debug session.';
+    }
+
     public sleep(milliseconds: number) {
         let handle: NodeJS.Timeout;
         const promise = new Promise((resolve) => {

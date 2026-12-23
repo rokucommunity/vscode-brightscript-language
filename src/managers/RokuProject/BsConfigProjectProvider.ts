@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { util as bsUtil } from 'brighterscript';
 import { util } from '../../util';
-import { getDestPath } from 'roku-deploy';
+import { rokuDeploy } from 'roku-deploy';
 import type { FileEntry } from 'roku-deploy';
 import type { TaskConfig } from '../../BrightScriptTaskProvider';
 import type { DiscoveredRokuProject, ProjectBuildResult, ProjectConfigProvider } from './RokuProjectManager';
@@ -69,7 +69,7 @@ export class BsConfigProjectProvider implements ProjectConfigProvider {
             // (TypeScript types the return as string, but the implementation returns undefined for no match).
             // Drive letters must be normalized on both sides — getDestPath does a case-sensitive
             // match and vscode lowercases the drive letter in fsPath
-            if (getDestPath(filePath, entry.files, bsUtil.driveLetterToLower(entry.rootDir))) {
+            if (rokuDeploy.getDestPath(filePath, entry.files, bsUtil.driveLetterToLower(entry.rootDir))) {
                 matches.push(entry.configUri);
             }
         }
@@ -115,7 +115,8 @@ export class BsConfigProjectProvider implements ProjectConfigProvider {
             // --source-map: generate source maps for debugging
             // --copy-to-staging: copy files to the staging dir even if they don't need to be transformed by bsc, so that the staging dir is a complete set of the files needed for debugging
             // --create-package false: don't create a zip package since the staging dir is used directly as the debug root
-            command: `npx --no bsc --project "${configFilename}" --retain-staging-folder --source-map --copy-to-staging --create-package false`,
+            // the `--` keeps npx from treating the bsc flags as its own (with `--no`, npx otherwise drops them)
+            command: `npx --no bsc -- --project "${configFilename}" --retain-staging-folder --source-map --copy-to-staging --create-package false`,
             cwd: projectDir,
             workspaceFolder: workspaceFolder
         };
