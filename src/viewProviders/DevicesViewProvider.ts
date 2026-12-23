@@ -186,13 +186,12 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
 
     /**
      * Devices from the full list that are absent from `visibleDevices`, in the original order.
-     * Devices the user explicitly hid are left out too (unless the `hidden` facet is on): hiding
-     * a device keeps it out of the view entirely, not just out of the top-level list.
+     * This includes devices the user explicitly hid, so a hidden device is never lost: it's
+     * demoted to the Filtered Devices group, where it can be unhidden.
      */
     private getFilteredOutDevices(visibleDevices: RokuDevice[]): RokuDevice[] {
         const visibleKeys = new Set(visibleDevices.map(device => device.key));
-        const userHiddenKeys = this.filters.hidden ? new Set<string>() : this.deviceManager.getHiddenDeviceKeys();
-        return this.devices.filter(device => !visibleKeys.has(device.key) && !userHiddenKeys.has(device.key));
+        return this.devices.filter(device => !visibleKeys.has(device.key));
     }
 
     private async createDeviceTreeItem(device: RokuDevice, parent: FilteredDevicesGroupTreeItem | null = null): Promise<DeviceTreeItem> {
@@ -492,7 +491,7 @@ export class DevicesViewProvider implements vscode.TreeDataProvider<vscode.TreeI
             tokens.push('canRestart');
         }
         tokens.push(this.isActiveDevice(device) ? 'isActive' : 'notActive');
-        //`isHidden` rows are only rendered while the `hidden` filter facet is on, where they offer Unhide
+        //`isHidden` rows (in Filtered Devices, or in the main list while the `hidden` facet is on) offer Unhide
         tokens.push(this.deviceManager.isDeviceHidden(device.key) ? 'isHidden' : 'notHidden');
         return tokens.join('-');
     }

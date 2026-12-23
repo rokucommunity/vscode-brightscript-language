@@ -79,8 +79,8 @@ export const DEFAULT_DEVICE_FILTERS: DeviceFilters = {
     autoDetected: true,
     local: true,
     cloud: true,
-    //the only facet that defaults to off: a device the user explicitly hid stays out of the
-    //list until they turn this on to go find it again
+    //the only facet that defaults to off: a device the user explicitly hid is filtered out (the
+    //Devices view demotes it to Filtered Devices) until they turn this on
     hidden: false
 };
 

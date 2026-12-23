@@ -831,7 +831,8 @@ export class DeviceManager {
     }
 
     /**
-     * Hide a device from every device list (the Devices view, the device quick pick, ...).
+     * Hide a device: it's filtered out of the device quick pick and demoted to the Devices view's
+     * Filtered Devices group (unless the `hidden` filter facet is on).
      * Persisted globally, so it survives restarts and applies in every window.
      */
     public async hideDevice(key: string): Promise<void> {

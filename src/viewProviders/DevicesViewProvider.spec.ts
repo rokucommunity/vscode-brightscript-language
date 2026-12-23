@@ -653,12 +653,33 @@ describe('DevicesViewProvider', () => {
     });
 
     describe('hidden devices', () => {
-        it('omits hidden devices from the tree by default', async () => {
+        it('demotes hidden devices to the Filtered Devices group by default', async () => {
             const devices = [makeDevice({ key: 'a' }), makeDevice({ key: 'b' })];
             const { provider } = createProvider(devices, { hiddenDeviceKeys: ['b'] });
 
             const items = await provider.getChildren();
-            expect(items.map(item => (item as any).key)).to.deep.equal(['a']);
+            expect(getDeviceKeys(items)).to.deep.equal(['a']);
+            const group = items[items.length - 1];
+            expect(group.label).to.equal('Filtered Devices (1)');
+            const children = await provider.getChildren(group);
+            expect(getDeviceKeys(children)).to.deep.equal(['b']);
+            //the demoted row offers Unhide rather than Hide
+            expect(children[0].contextValue).to.contain('-isHidden');
+        });
+
+        it('groups hidden devices with devices excluded by other facets, in input order', async () => {
+            const devices = [
+                makeDevice({ key: 'a' }),
+                makeDevice({ key: 'b' }),
+                makeDevice({ key: 'off', deviceState: 'offline' })
+            ];
+            const { provider } = createProvider(devices, { hiddenDeviceKeys: ['b'] });
+
+            const items = await provider.getChildren();
+            expect(getDeviceKeys(items)).to.deep.equal(['a']);
+            const group = items[items.length - 1];
+            expect(group.label).to.equal('Filtered Devices (2)');
+            expect(getDeviceKeys(await provider.getChildren(group))).to.deep.equal(['b', 'off']);
         });
 
         it('includes hidden devices when the hidden filter facet is on', async () => {
@@ -681,17 +702,19 @@ describe('DevicesViewProvider', () => {
             expect((await provider.getChildren()).map(item => (item as any).key)).to.deep.equal(['a', 'b']);
 
             await provider.toggleFilter('hidden');
-            expect((await provider.getChildren()).map(item => (item as any).key)).to.deep.equal(['a']);
+            expect(getDeviceKeys(await provider.getChildren())).to.deep.equal(['a']);
         });
 
-        it('drops a device from the tree once it is hidden through the device manager', async () => {
+        it('demotes a device once it is hidden through the device manager', async () => {
             const devices = [makeDevice({ key: 'a' }), makeDevice({ key: 'b' })];
             const { provider, deviceManager, getHiddenKeys } = createProvider(devices);
 
             await deviceManager.hideDevice('b');
 
             expect(getHiddenKeys()).to.deep.equal(['b']);
-            expect((await provider.getChildren()).map(item => (item as any).key)).to.deep.equal(['a']);
+            const items = await provider.getChildren();
+            expect(getDeviceKeys(items)).to.deep.equal(['a']);
+            expect(getDeviceKeys(await provider.getChildren(items[items.length - 1]))).to.deep.equal(['b']);
         });
 
         it('restores a device to the tree once it is unhidden', async () => {
@@ -713,37 +736,15 @@ describe('DevicesViewProvider', () => {
             expect(treeChanged.called).to.be.true;
         });
 
-        it('a hidden device stays excluded when another facet would have shown it', async () => {
+        it('a hidden device stays in Filtered Devices when another facet would have shown it', async () => {
             //hidden is strict-AND with the rest, so turning on the offline facet doesn't reveal it
             seedFilters({ offline: true });
             const devices = [makeDevice({ key: 'a' }), makeDevice({ key: 'b', deviceState: 'offline' })];
             const { provider } = createProvider(devices, { hiddenDeviceKeys: ['b'] });
 
-            expect((await provider.getChildren()).map(item => (item as any).key)).to.deep.equal(['a']);
-        });
-
-        it('keeps a hidden device out of the Filtered Devices group', async () => {
-            const devices = [
-                makeDevice({ key: 'a' }),
-                makeDevice({ key: 'b' }),
-                makeDevice({ key: 'off', deviceState: 'offline' })
-            ];
-            const { provider } = createProvider(devices, { hiddenDeviceKeys: ['b'] });
-
             const items = await provider.getChildren();
             expect(getDeviceKeys(items)).to.deep.equal(['a']);
-            const group = items[items.length - 1];
-            expect(group.label).to.equal('Filtered Devices (1)');
-            expect(getDeviceKeys(await provider.getChildren(group))).to.deep.equal(['off']);
-        });
-
-        it('omits the Filtered Devices group when the only excluded devices are hidden ones', async () => {
-            const devices = [makeDevice({ key: 'a' }), makeDevice({ key: 'b' })];
-            const { provider } = createProvider(devices, { hiddenDeviceKeys: ['b'] });
-
-            const items = await provider.getChildren();
-            expect(items).to.have.lengthOf(1);
-            expect(getDeviceKeys(items)).to.deep.equal(['a']);
+            expect(getDeviceKeys(await provider.getChildren(items[items.length - 1]))).to.deep.equal(['b']);
         });
 
         it('lists a hidden device under Filtered Devices when the hidden facet is on but another facet excludes it', async () => {
