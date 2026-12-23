@@ -2924,26 +2924,28 @@
                         "type": "string",
                         "enum": [
                             "roku",
-                            "captureDevice"
+                            "captureDevice",
+                            "ffmpeg"
                         ],
                         "enumDescriptions": [
                             "Use the Roku's screenshot API. Needs a sideloaded dev channel, refreshes about once a second, and pauses while deploying.",
-                            "Stream live video from an HDMI capture device through ffmpeg. Works without a sideloaded channel and keeps running during deploys."
+                            "Stream live video from an HDMI capture device through ffmpeg. Works without a sideloaded channel and keeps running during deploys.",
+                            "Show any other input ffmpeg can open, set in `brightscript.deviceView.ffmpegInput`."
                         ],
                         "default": "roku",
-                        "markdownDescription": "Where the Device View gets its picture. Run **BrightScript: Device View: Select Screenshot Source** to pick a capture device and check that ffmpeg is installed.",
+                        "markdownDescription": "Where the Device View gets its picture. Run **BrightScript: Device View: Select Video Source** to choose from what's available, including cloud emulators.",
                         "scope": "window"
                     },
                     "brightscript.deviceView.captureDevice.device": {
                         "type": "string",
                         "default": "",
-                        "markdownDescription": "The video capture device to stream from when `#brightscript.deviceView.screenshotSource#` is `captureDevice`. Windows: the DirectShow device name. macOS: the AVFoundation device name. Linux: the device path, such as `/dev/video0`. Use **Device View: Select Screenshot Source** to choose from a list.",
+                        "markdownDescription": "The video capture device to stream from when `#brightscript.deviceView.screenshotSource#` is `captureDevice`. Windows: the DirectShow device name. macOS: the AVFoundation device name. Linux: the device path, such as `/dev/video0`. Use **Device View: Select Video Source** to choose from a list.",
                         "scope": "machine"
                     },
                     "brightscript.deviceView.captureDevice.ffmpegPath": {
                         "type": "string",
                         "default": "",
-                        "markdownDescription": "Path to the ffmpeg executable. Leave empty to search your PATH and common install locations (winget, Chocolatey, Scoop, Homebrew, apt).",
+                        "markdownDescription": "Path to the ffmpeg executable. Leave empty to search your PATH and common install locations (winget, Chocolatey, Scoop, Homebrew, apt). Use **Device View: Select ffmpeg** to choose from the ones on this machine.",
                         "scope": "machine"
                     },
                     "brightscript.deviceView.captureDevice.frameRate": {
@@ -2951,19 +2953,45 @@
                         "default": 30,
                         "minimum": 1,
                         "maximum": 60,
-                        "markdownDescription": "Frames per second to capture. Lower it to reduce CPU usage. On macOS and Linux this must be a frame rate the device supports.",
+                        "markdownDescription": "Frames per second to capture. Lower it to reduce CPU usage. The nearest rate the capture mode supports is used.",
                         "scope": "machine"
                     },
                     "brightscript.deviceView.captureDevice.resolution": {
                         "type": "string",
-                        "enum": [
-                            "640x360",
-                            "960x540",
-                            "1280x720",
-                            "1920x1080"
-                        ],
+                        "pattern": "^(native|[1-9][0-9]{1,3}x[1-9][0-9]{1,3})$",
+                        "patternErrorMessage": "Use `native` or a size like `1280x720`.",
                         "default": "1280x720",
-                        "markdownDescription": "Resolution the captured video is scaled to before it is sent to the Device View. Higher resolutions are sharper but use more CPU and can add latency.",
+                        "markdownDescription": "Resolution the video is scaled to before it is sent to the Device View, such as `1280x720`, or `native` to keep the captured size. Higher resolutions are sharper but use more CPU and can add latency.",
+                        "scope": "machine"
+                    },
+                    "brightscript.deviceView.captureDevice.inputMode": {
+                        "type": "string",
+                        "pattern": "^$|^\\s*[0-9]+x[0-9]+(@[0-9]+(\\.[0-9]+)?)?(\\s+[A-Za-z0-9_-]+)?\\s*$",
+                        "patternErrorMessage": "Use a form like `1280x720@60 mjpeg`.",
+                        "default": "",
+                        "markdownDescription": "The mode to request from the capture device, such as `1280x720@60 mjpeg`. Leave empty to choose the best one for the resolution and frame rate settings. Use **Device View: Capture Options** to choose from the modes the device supports.",
+                        "scope": "machine"
+                    },
+                    "brightscript.deviceView.captureDevice.latencyMode": {
+                        "type": "string",
+                        "enum": [
+                            "balanced",
+                            "lowest"
+                        ],
+                        "enumDescriptions": [
+                            "Re-encode each frame, honoring the resolution and quality settings.",
+                            "Pass the device's own JPEG frames straight through when it offers them. The resolution and quality settings then only influence which capture mode is chosen."
+                        ],
+                        "default": "balanced",
+                        "description": "How to trade latency against control over the picture.",
+                        "scope": "machine"
+                    },
+                    "brightscript.deviceView.captureDevice.quality": {
+                        "type": "number",
+                        "default": 5,
+                        "minimum": 2,
+                        "maximum": 31,
+                        "description": "JPEG quality of the streamed frames, from 2 (best) to 31 (smallest).",
                         "scope": "machine"
                     },
                     "brightscript.deviceView.captureDevice.extraInputArgs": {
@@ -2972,7 +3000,25 @@
                             "type": "string"
                         },
                         "default": [],
-                        "markdownDescription": "Advanced: extra ffmpeg arguments inserted before `-i`, for devices that need a specific mode. Example: `[\"-video_size\", \"1920x1080\", \"-input_format\", \"mjpeg\"]`.",
+                        "markdownDescription": "Advanced: extra ffmpeg arguments inserted before `-i`, for devices that need a specific mode. Example: `[\"-video_size\", \"1920x1080\", \"-input_format\", \"mjpeg\"]`. Setting a size, rate, or format here turns off automatic mode selection.",
+                        "scope": "machine"
+                    },
+                    "brightscript.deviceView.captureDevice.extraOutputArgs": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": [],
+                        "markdownDescription": "Advanced: extra ffmpeg output arguments. The output must stay a stream of JPEG images. Example: `[\"-vf\", \"crop=1280:720\"]` (this replaces the built-in scaling).",
+                        "scope": "machine"
+                    },
+                    "brightscript.deviceView.ffmpegInput": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": [],
+                        "markdownDescription": "The ffmpeg input to show when `#brightscript.deviceView.screenshotSource#` is `ffmpeg`: a single URL or file, or full input arguments. Example: `[\"-rtsp_transport\", \"tcp\", \"-i\", \"rtsp://192.168.1.50/live\"]`. The resolution and quality settings apply; the frame rate and capture mode settings don't.",
                         "scope": "machine"
                     }
                 }
@@ -4741,9 +4787,20 @@
             },
             {
                 "command": "extension.brightscript.rokuDeviceView.selectScreenshotSource",
-                "title": "Device View: Select Screenshot Source",
+                "title": "Device View: Select Video Source",
                 "category": "BrightScript",
                 "icon": "$(device-camera-video)"
+            },
+            {
+                "command": "extension.brightscript.rokuDeviceView.configureCapture",
+                "title": "Device View: Capture Options",
+                "category": "BrightScript",
+                "icon": "$(settings)"
+            },
+            {
+                "command": "extension.brightscript.rokuDeviceView.selectFfmpeg",
+                "title": "Device View: Select ffmpeg",
+                "category": "BrightScript"
             },
             {
                 "command": "extension.brightscript.rokuDeviceView.openVideoEditor",

@@ -7,6 +7,7 @@ import { RtaManager } from '../managers/RtaManager';
 import { vscode } from '../mockVscode.spec';
 import { RokuDeviceViewViewProvider, toArrayBuffer } from './RokuDeviceViewViewProvider';
 import { VideoCaptureError } from '../videoCapture/VideoCaptureManager';
+import { screenshotSourcePicker } from '../videoCapture/screenshotSourcePicker';
 import type { RceStreamRequestConfig } from '../managers/RceManager';
 import { RceDeviceNotRunningError } from '../managers/RceManager';
 import { ViewProviderCommand } from './ViewProviderCommand';
@@ -1280,6 +1281,49 @@ describe('RokuDeviceViewViewProvider', () => {
 
             expect(stop.called).to.be.true;
             delete vscode.workspace._configuration['brightscript.deviceView.captureDevice.frameRate'];
+        });
+
+        describe('selecting a source', () => {
+            const cloudDevice = { id: 5, name: 'my-device', status: 'running' };
+
+            it('offers the known cloud emulators and streams the picked one', async () => {
+                createProvider();
+                provider['dependencies'].rceManager.hasToken = sinon.stub().resolves(true);
+                provider['dependencies'].deviceManager.getAllDevices = sinon.stub().returns([
+                    { key: 'i:1.2.3.4', deviceInfo: {} },
+                    { key: 'rce:5', deviceInfo: { 'user-device-name': 'my-device' }, rce: { id: 5, status: 'running' } }
+                ] as any);
+                const pick = sinon.stub(screenshotSourcePicker, 'pick').resolves({ source: 'cloud', device: cloudDevice });
+
+                await provider['selectVideoSource']();
+
+                expect(pick.firstCall.args[0]).to.eql({ cloudDevices: [cloudDevice], activeCloudDeviceId: undefined, hasCloudAccount: true });
+                expect(findEventMessages(ViewProviderEvent.onRceStreamOffer)).to.be.lengthOf(1);
+            });
+
+            it('leaves a running cloud stream when another source is picked', async () => {
+                createProvider();
+                const client = await startFirstSession();
+                provider['dependencies'].rceManager.hasToken = sinon.stub().resolves(true);
+                const pick = sinon.stub(screenshotSourcePicker, 'pick').resolves({ source: 'captureDevice' });
+
+                await provider['selectVideoSource']();
+
+                expect(pick.firstCall.args[0].activeCloudDeviceId).to.equal(5);
+                expect(client.stop.called).to.be.true;
+                expect(findEventMessages(ViewProviderEvent.onRceStreamStopped)).to.be.lengthOf(1);
+            });
+
+            it('changes nothing when the picker is dismissed', async () => {
+                createProvider();
+                const client = await startFirstSession();
+                provider['dependencies'].rceManager.hasToken = sinon.stub().resolves(true);
+                sinon.stub(screenshotSourcePicker, 'pick').resolves(undefined);
+
+                await provider['selectVideoSource']();
+
+                expect(client.stop.called).to.be.false;
+            });
         });
 
         it('tells the webview which source is active when it becomes ready', () => {

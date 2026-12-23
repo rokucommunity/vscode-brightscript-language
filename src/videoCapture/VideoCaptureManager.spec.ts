@@ -3,6 +3,7 @@ import * as sinonImport from 'sinon';
 import { EventEmitter } from 'eventemitter3';
 import type { VideoCaptureConfig, CaptureStatus } from './VideoCaptureManager';
 import { VideoCaptureManager, VideoCaptureError } from './VideoCaptureManager';
+import { ffmpegUtils } from './ffmpegUtils';
 import { vscode } from '../mockVscode.spec';
 
 let Module = require('module');
@@ -14,6 +15,8 @@ Module.prototype.require = function hijacked(file) {
         return oldRequire.apply(this, arguments);
     }
 };
+
+import { testPatternInput } from './screenshotSourcePicker';
 
 let sinon: sinonImport.SinonSandbox;
 
@@ -49,6 +52,7 @@ describe('VideoCaptureManager', () => {
     let processes: FakeProcess[];
     let spawn: sinonImport.SinonStub;
     let locateFfmpeg: sinonImport.SinonStub;
+    let listCaptureModes: sinonImport.SinonStub;
     let manager: VideoCaptureManager;
     let statuses: CaptureStatus[];
 
@@ -56,6 +60,7 @@ describe('VideoCaptureManager', () => {
         manager = new VideoCaptureManager(() => config, {
             spawn: spawn as any,
             locateFfmpeg: locateFfmpeg,
+            listCaptureModes: listCaptureModes,
             idleTimeoutMs: 10_000,
             startupTimeoutMs: 1_000,
             autoRestartDelayMs: 5,
@@ -79,6 +84,12 @@ describe('VideoCaptureManager', () => {
     beforeEach(() => {
         sinon = sinonImport.createSandbox();
         config = {
+            kind: 'captureDevice',
+            customInputArgs: [],
+            inputMode: '',
+            quality: 5,
+            latencyMode: 'balanced',
+            extraOutputArgs: [],
             ffmpegPath: '',
             deviceId: 'video=USB Video',
             deviceName: 'USB Video',
@@ -94,6 +105,7 @@ describe('VideoCaptureManager', () => {
             return proc;
         });
         locateFfmpeg = sinon.stub().resolves({ path: '/usr/bin/ffmpeg', version: '7.1' });
+        listCaptureModes = sinon.stub().resolves([]);
         createManager();
     });
 
@@ -111,7 +123,7 @@ describe('VideoCaptureManager', () => {
         const frame = await framePromise;
         expect(frame.seq).to.equal(1);
         expect([...frame.data]).to.eql([...jpeg(1)]);
-        expect(manager.status).to.eql({ state: 'running', deviceName: 'USB Video', ffmpegVersion: '7.1' });
+        expect(manager.status).to.eql({ state: 'running', deviceName: 'USB Video', ffmpegVersion: '7.1', mode: 'scaled to 1280x720' });
     });
 
     it('hands back only the newest frame and waits for a newer one after that', async () => {
@@ -310,6 +322,109 @@ describe('VideoCaptureManager', () => {
         expect(locateFfmpeg.callCount).to.equal(2);
         expect(spawn.calledOnce).to.be.true;
         expect(manager.status.state).to.equal('starting');
+    });
+
+    describe('capture mode', () => {
+        const mjpeg720 = { width: 1280, height: 720, minFps: 10, maxFps: 60, format: 'mjpeg', compressed: true };
+
+        function lastArgs(): string[] {
+            return spawn.lastCall.args[1];
+        }
+
+        it('requests the best mode the device offers and lists modes only once', async () => {
+            listCaptureModes.resolves([mjpeg720]);
+            await startAndGetProcess();
+            expect(lastArgs().join(' ')).to.contain('-video_size 1280x720 -framerate 30');
+            manager.stop();
+            await manager.start();
+            expect(spawn.callCount).to.equal(2);
+            expect(listCaptureModes.callCount).to.equal(1);
+        });
+
+        it('lets an explicit mode override the frame rate, without listing modes', async () => {
+            config.inputMode = '1280x720@60 mjpeg';
+            await startAndGetProcess();
+            expect(lastArgs().join(' ')).to.contain('-video_size 1280x720 -framerate 60');
+            expect(listCaptureModes.called).to.be.false;
+        });
+
+        it('reports a malformed mode', async () => {
+            config.inputMode = 'big';
+            await manager.start();
+            expect(manager.status).to.include({ state: 'error', errorKind: 'invalidMode' });
+            expect(spawn.called).to.be.false;
+        });
+
+        it('stays out of the way when raw ffmpeg args already choose a mode', async () => {
+            config.extraInputArgs = ['-video_size', '640x480'];
+            await startAndGetProcess();
+            expect(listCaptureModes.called).to.be.false;
+        });
+
+        it('falls back to the device default when the automatic mode is rejected', async () => {
+            listCaptureModes.resolves([mjpeg720]);
+            const { framePromise, proc } = await startAndGetProcess();
+            proc.stderr.emit('data', Buffer.from('[dshow @ 0] Could not set video options\nvideo=USB Video: I/O error\n'));
+            proc.emit('exit', 1, null);
+            await waitFor(() => processes.length === 2);
+            expect(lastArgs()).not.to.include('-video_size');
+            latestProcess().stdout.emit('data', jpeg(1));
+            expect((await framePromise).seq).to.equal(1);
+        });
+
+        it('reports an explicit mode the device rejects', async () => {
+            config.inputMode = '9999x9999';
+            const { framePromise, proc } = await startAndGetProcess();
+            framePromise.catch(() => { });
+            proc.stderr.emit('data', Buffer.from('[dshow @ 0] Could not set video options\nvideo=USB Video: I/O error\n'));
+            proc.emit('exit', 1, null);
+            expect((manager.status as any).message).to.contain(`does not support the capture mode '9999x9999'`);
+        });
+    });
+
+    it('waits for the old ffmpeg to release the device before starting a new one', async () => {
+        const { framePromise, proc } = await startAndGetProcess();
+        proc.stdout.emit('data', jpeg(1));
+        await framePromise;
+        //a real process takes a moment to exit after being killed
+        proc.kill = sinonImport.stub().returns(true);
+        manager.stop();
+        const restarted = manager.start();
+        await sleep(20);
+        expect(processes.length).to.equal(1);
+        proc.emit('exit', null, 'SIGTERM');
+        await restarted;
+        expect(processes.length).to.equal(2);
+    });
+
+    it('streams a custom ffmpeg input without needing a device', async () => {
+        Object.assign(config, { kind: 'ffmpeg', deviceId: '', customInputArgs: ['-i', 'rtsp://1.2.3.4/live'] });
+        await startAndGetProcess();
+        expect(spawn.firstCall.args[1].join(' ')).to.contain('-i rtsp://1.2.3.4/live -an');
+        expect(listCaptureModes.called).to.be.false;
+    });
+
+    it('reports a missing custom input', async () => {
+        config.kind = 'ffmpeg';
+        await manager.start();
+        expect(manager.status).to.include({ state: 'error', errorKind: 'noInputConfigured' });
+    });
+
+    it('streams decodable frames from a real ffmpeg', async function test() {
+        this.timeout(20_000);
+        const ffmpeg = await ffmpegUtils.locate();
+        if (!ffmpeg) {
+            this.skip();
+        }
+        Object.assign(config, { kind: 'ffmpeg', width: 640, height: 360, customInputArgs: testPatternInput });
+        createManager({ spawn: undefined, locateFfmpeg: () => Promise.resolve(ffmpeg), startupTimeoutMs: 15_000 });
+        const first = await manager.getFrame(0, 15_000);
+        const second = await manager.getFrame(first.seq);
+        expect(second.seq).to.be.greaterThan(first.seq);
+        //the jpeg's start-of-frame header holds its height then width
+        const header = second.data.indexOf(Buffer.from([0xFF, 0xC0]));
+        expect(second.data.readUInt16BE(header + 5)).to.equal(360);
+        expect(second.data.readUInt16BE(header + 7)).to.equal(640);
     });
 
     it('rejects pending requests when stopped', async () => {

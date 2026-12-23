@@ -26,6 +26,55 @@ export interface CaptureDeviceInfo {
     id: string;
 }
 
+/**
+ * One of the resolution/format combinations a capture device can deliver
+ */
+export interface CaptureMode {
+    width: number;
+    height: number;
+    /**
+     * Undefined when ffmpeg doesn't report frame rates (v4l2), or the user left it out
+     */
+    minFps?: number;
+    maxFps?: number;
+    /**
+     * The codec (`mjpeg`) or pixel format (`yuyv422`). Undefined when the platform doesn't expose it
+     */
+    format?: string;
+    compressed: boolean;
+}
+
+export type LatencyMode = 'lowest' | 'balanced';
+
+export interface CaptureArgsOptions {
+    /**
+     * The capture device to open. Ignored when customInputArgs is set
+     */
+    deviceId: string;
+    /**
+     * A complete ffmpeg input (everything up to and including `-i <input>`) used in place of a device
+     */
+    customInputArgs?: string[];
+    /**
+     * The device mode to request. Undefined leaves the choice to the device
+     */
+    mode?: CaptureMode;
+    frameRate: number;
+    /**
+     * Output size. Undefined keeps the input's own size
+     */
+    width?: number;
+    height?: number;
+    /**
+     * ffmpeg's mjpeg quality scale: 2 (best) to 31 (worst)
+     */
+    quality?: number;
+    latencyMode?: LatencyMode;
+    extraInputArgs?: string[];
+    extraOutputArgs?: string[];
+    platform?: NodeJS.Platform;
+}
+
 export interface ExecResult {
     stdout: string;
     stderr: string;
@@ -94,25 +143,41 @@ export class FfmpegUtils {
     }
 
     /**
-     * Search PATH for an ffmpeg executable without spawning a shell
+     * Every ffmpeg executable on PATH, in PATH order, found without spawning a shell
      */
-    public findOnPath(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string | undefined {
+    public findAllOnPath(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
         const pathValue = env.PATH ?? env.Path ?? '';
         const delimiter = platform === 'win32' ? ';' : ':';
         //.cmd/.bat wrappers are skipped on purpose: they can't be spawned without a shell
-        const names = platform === 'win32' ? ['ffmpeg.exe'] : ['ffmpeg'];
-        for (const dir of pathValue.split(delimiter)) {
-            if (!dir) {
-                continue;
+        const name = platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+        return pathValue
+            .split(delimiter)
+            .filter(x => !!x)
+            .map(dir => path.join(dir.replace(/^"|"$/g, ''), name))
+            .filter(x => fsExtra.pathExistsSync(x));
+    }
+
+    /**
+     * Every place an ffmpeg executable exists, best candidate first, without duplicates
+     */
+    private getCandidates(): string[] {
+        const seen = new Set<string>();
+        return [...this.findAllOnPath(), ...this.getWellKnownFfmpegPaths()].filter((candidate) => {
+            const key = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+            if (seen.has(key) || !fsExtra.pathExistsSync(candidate)) {
+                return false;
             }
-            for (const name of names) {
-                const candidate = path.join(dir.replace(/^"|"$/g, ''), name);
-                if (fsExtra.pathExistsSync(candidate)) {
-                    return candidate;
-                }
-            }
-        }
-        return undefined;
+            seen.add(key);
+            return true;
+        });
+    }
+
+    /**
+     * Every working ffmpeg on this machine. The first one is what `locate()` picks automatically.
+     */
+    public async locateAll(): Promise<FfmpegInfo[]> {
+        const results = await Promise.all(this.getCandidates().map(x => this.probe(x)));
+        return results.filter(x => !!x);
     }
 
     /**
@@ -136,17 +201,7 @@ export class FfmpegUtils {
         if (configuredPath) {
             return this.probe(configuredPath);
         }
-        const candidates = [
-            this.findOnPath(),
-            ...this.getWellKnownFfmpegPaths()
-        ].filter((x) => !!x);
-        const seen = new Set<string>();
-        for (const candidate of candidates) {
-            const key = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
-            if (seen.has(key) || !fsExtra.pathExistsSync(candidate)) {
-                continue;
-            }
-            seen.add(key);
+        for (const candidate of this.getCandidates()) {
             const info = await this.probe(candidate);
             if (info) {
                 return info;
@@ -247,20 +302,179 @@ export class FfmpegUtils {
     }
 
     /**
+     * List the modes a capture device supports. Empty when they can't be determined, in which case
+     * the device's default mode is used.
+     */
+    public async listCaptureModes(ffmpegPath: string, deviceId: string, platform: NodeJS.Platform = process.platform): Promise<CaptureMode[]> {
+        if (platform === 'win32') {
+            const result = await this.execFile(ffmpegPath, ['-hide_banner', '-f', 'dshow', '-list_options', 'true', '-i', this.normalizeDshowId(deviceId)]);
+            return this.parseDshowModes(result.stderr);
+        } else if (platform === 'darwin') {
+            //avfoundation has no listing option, but it prints the supported modes when asked for an impossible one
+            const result = await this.execFile(ffmpegPath, ['-hide_banner', '-f', 'avfoundation', '-video_size', '1x1', '-framerate', '1', '-t', '0.1', '-i', deviceId, '-f', 'null', '-']);
+            return this.parseAvfoundationModes(result.stderr);
+        } else {
+            const result = await this.execFile(ffmpegPath, ['-hide_banner', '-f', 'v4l2', '-list_formats', 'all', '-i', deviceId]);
+            return this.parseV4l2Modes(result.stderr);
+        }
+    }
+
+    private dedupeModes(modes: CaptureMode[]) {
+        const seen = new Set<string>();
+        return modes.filter((mode) => {
+            const key = this.formatMode(mode);
+            if (seen.has(key)) {
+                return false;
+            }
+            seen.add(key);
+            return true;
+        });
+    }
+
+    /**
+     * Parse lines like `vcodec=mjpeg  min s=1280x720 fps=10 max s=1280x720 fps=60.0002`
+     */
+    public parseDshowModes(output: string): CaptureMode[] {
+        const modes: CaptureMode[] = [];
+        const regex = /(vcodec|pixel_format)=(\S+)\s+min s=\d+x\d+ fps=([\d.]+) max s=(\d+)x(\d+) fps=([\d.]+)/g;
+        for (const match of output.matchAll(regex)) {
+            modes.push({
+                width: Number(match[4]),
+                height: Number(match[5]),
+                minFps: Number(match[3]),
+                maxFps: Number(match[6]),
+                format: match[2],
+                compressed: match[1] === 'vcodec'
+            });
+        }
+        return this.dedupeModes(modes);
+    }
+
+    /**
+     * Parse lines like `1920x1080@[30.000030 60.000240]fps`
+     */
+    public parseAvfoundationModes(output: string): CaptureMode[] {
+        const modes: CaptureMode[] = [];
+        for (const match of output.matchAll(/(\d+)x(\d+)@\[([\d.]+)\s+([\d.]+)\]fps/g)) {
+            modes.push({
+                width: Number(match[1]),
+                height: Number(match[2]),
+                minFps: Number(match[3]),
+                maxFps: Number(match[4]),
+                compressed: false
+            });
+        }
+        return this.dedupeModes(modes);
+    }
+
+    /**
+     * Parse lines like `Compressed:       mjpeg :          Motion-JPEG : 1920x1080 1280x720`
+     */
+    public parseV4l2Modes(output: string): CaptureMode[] {
+        const modes: CaptureMode[] = [];
+        for (const match of output.matchAll(/(Raw|Compressed)\s*:\s*(\S+)\s*:[^\r\n]*?:((?:\s+\d+x\d+)+)/g)) {
+            for (const size of match[3].trim().split(/\s+/)) {
+                const [width, height] = size.split('x').map(Number);
+                modes.push({ width: width, height: height, format: match[2], compressed: match[1] === 'Compressed' });
+            }
+        }
+        return this.dedupeModes(modes);
+    }
+
+    /**
+     * The text form of a mode used in settings, such as `1280x720@60 mjpeg`
+     */
+    public formatMode(mode: CaptureMode): string {
+        const fps = mode.maxFps ? `@${Math.round(mode.maxFps * 100) / 100}` : '';
+        return `${mode.width}x${mode.height}${fps}${mode.format ? ` ${mode.format}` : ''}`;
+    }
+
+    /**
+     * Inverse of formatMode. The frame rate and format are optional. Undefined for anything malformed.
+     */
+    public parseMode(text: string): CaptureMode | undefined {
+        const match = /^\s*(\d+)x(\d+)(?:@(\d+(?:\.\d+)?))?(?:\s+([\w-]+))?\s*$/i.exec(text ?? '');
+        if (!match) {
+            return undefined;
+        }
+        const format = match[4]?.toLowerCase();
+        return {
+            width: Number(match[1]),
+            height: Number(match[2]),
+            maxFps: match[3] ? Number(match[3]) : undefined,
+            format: format,
+            compressed: ['mjpeg', 'h264', 'hevc'].includes(format)
+        };
+    }
+
+    /**
+     * Choose the device mode that best serves the requested output. Left to its own default, a device
+     * may well pick an uncompressed 1080p mode that USB 2 can only carry at 5 fps.
+     *
+     * In order: reach the requested frame rate, keep the 16:9 shape of a Roku's output, be at least as
+     * big as the output, and don't be needlessly bigger. Ties go to mjpeg in `lowest` latency mode (it can be
+     * passed through untouched) and otherwise to uncompressed video (it avoids compressing twice).
+     */
+    public chooseMode(modes: CaptureMode[], options: { frameRate: number; width?: number; height?: number; latencyMode?: LatencyMode }): CaptureMode | undefined {
+        const targetWidth = options.width ?? 1920;
+        const targetHeight = options.height ?? 1080;
+        const targetArea = targetWidth * targetHeight;
+        const score = (mode: CaptureMode) => {
+            const isPreferredFormat = options.latencyMode === 'lowest' ? mode.format === 'mjpeg' : !mode.compressed;
+            const area = mode.width * mode.height;
+            return [
+                //0.5: 59.94 is as good as 60
+                Math.min((mode.maxFps ?? options.frameRate) + 0.5, options.frameRate),
+                Math.abs((mode.width / mode.height) - (16 / 9)) < 0.02 ? 1 : 0,
+                mode.width >= targetWidth && mode.height >= targetHeight ? 1 : 0,
+                area >= targetArea ? -area : area,
+                isPreferredFormat ? 1 : 0
+            ];
+        };
+        //h264/hevc inputs decode with extra delay and are never the low latency choice
+        const candidates = modes.filter(x => !x.compressed || x.format === 'mjpeg');
+        const isBetter = (a: number[], b: number[]) => {
+            const firstDifference = a.findIndex((x, i) => x !== b[i]);
+            return firstDifference >= 0 && a[firstDifference] > b[firstDifference];
+        };
+        return candidates.reduce<CaptureMode | undefined>((best, mode) => (!best || isBetter(score(mode), score(best)) ? mode : best), undefined);
+    }
+
+    /**
+     * The frame rate to request from the device: the desired one, moved inside the mode's supported range
+     */
+    private getInputFrameRate(frameRate: number, mode: CaptureMode | undefined) {
+        const clamped = Math.max(Math.min(frameRate, mode?.maxFps ?? frameRate), mode?.minFps ?? 0);
+        return String(clamped);
+    }
+
+    /**
      * Build the platform-specific input portion of the ffmpeg command for a capture device
      */
-    public getInputArgs(options: { deviceId: string; frameRate: number; extraInputArgs?: string[]; platform?: NodeJS.Platform }): string[] {
+    public getInputArgs(options: CaptureArgsOptions): string[] {
+        if (options.customInputArgs?.length > 0) {
+            return [...(options.extraInputArgs ?? []), ...options.customInputArgs];
+        }
         const platform = options.platform ?? process.platform;
         const extra = options.extraInputArgs ?? [];
+        const mode = options.mode;
+        const size = mode ? ['-video_size', `${mode.width}x${mode.height}`] : [];
+        const frameRate = ['-framerate', this.getInputFrameRate(options.frameRate, mode)];
         if (platform === 'win32') {
+            let format: string[] = [];
+            if (mode?.format) {
+                format = mode.compressed ? ['-vcodec', mode.format] : ['-pixel_format', mode.format];
+            }
             //a generous real-time buffer avoids "real-time buffer too full" frame drops on hiccups;
-            //the parser keeps only the newest frame, so this doesn't add display latency
-            return ['-f', 'dshow', '-rtbufsize', '64M', ...extra, '-i', this.normalizeDshowId(options.deviceId)];
+            //the parser keeps only the newest frame, so this doesn't add display latency.
+            //dshow refuses to open a device at a frame rate its default mode lacks, so only ask when a mode is known
+            return ['-f', 'dshow', '-rtbufsize', '64M', ...format, ...size, ...(mode ? frameRate : []), ...extra, '-i', this.normalizeDshowId(options.deviceId)];
         } else if (platform === 'darwin') {
             //avfoundation rejects its default 29.97 framerate on most capture cards, so always pass one
-            return ['-f', 'avfoundation', '-framerate', String(options.frameRate), ...extra, '-i', options.deviceId];
+            return ['-f', 'avfoundation', ...size, ...frameRate, ...extra, '-i', options.deviceId];
         } else {
-            return ['-f', 'v4l2', '-framerate', String(options.frameRate), ...extra, '-i', options.deviceId];
+            const format = mode?.format ? ['-input_format', mode.format] : [];
+            return ['-f', 'v4l2', ...format, ...size, ...frameRate, ...extra, '-i', options.deviceId];
         }
     }
 
@@ -273,12 +487,41 @@ export class FfmpegUtils {
     }
 
     /**
-     * The full argument list to stream a capture device as MJPEG frames on stdout, tuned for
-     * latency over quality: no input buffering, packets flushed to the pipe as soon as each frame
-     * is encoded (otherwise a frame's tail can sit in the 32KB output buffer until the next one
-     * pushes it out), and a fast scaler.
+     * Whether the device's own JPEG frames are forwarded untouched instead of being re-encoded
      */
-    public getCaptureArgs(options: { deviceId: string; frameRate: number; width: number; height: number; quality?: number; extraInputArgs?: string[]; platform?: NodeJS.Platform }): string[] {
+    public isPassthrough(options: CaptureArgsOptions) {
+        return options.latencyMode === 'lowest' && options.mode?.format === 'mjpeg' && !(options.customInputArgs?.length > 0);
+    }
+
+    /**
+     * The full argument list to stream an input as MJPEG frames on stdout, tuned for latency:
+     *  - no input buffering, and packets flushed to the pipe as soon as each frame is encoded (otherwise a
+     *    frame's tail can sit in the 32KB output buffer until the next one pushes it out)
+     *  - slice threading: ffmpeg's default frame threading makes the mjpeg encoder hold frames back
+     *  - no `fps` filter unless there is no other way to limit the rate, since it holds a frame until it sees
+     *    the next one
+     * Together the last two measured about 65ms at 30fps.
+     */
+    public getCaptureArgs(options: CaptureArgsOptions): string[] {
+        let output: string[];
+        if (this.isPassthrough(options)) {
+            output = ['-c:v', 'copy'];
+        } else {
+            const filters: string[] = [];
+            const platform = options.platform ?? process.platform;
+            if (platform === 'win32' && !options.mode && !(options.customInputArgs?.length > 0)) {
+                filters.push(`fps=${options.frameRate}`);
+            }
+            if (options.width && options.height) {
+                filters.push(`scale=${options.width}:${options.height}:flags=fast_bilinear`);
+            }
+            output = [
+                ...(filters.length > 0 ? ['-vf', filters.join(',')] : []),
+                '-c:v', 'mjpeg',
+                '-q:v', String(options.quality ?? 5),
+                '-thread_type', 'slice'
+            ];
+        }
         return [
             '-hide_banner',
             '-loglevel', 'error',
@@ -287,13 +530,31 @@ export class FfmpegUtils {
             '-flags', 'low_delay',
             ...this.getInputArgs(options),
             '-an',
-            '-vf', `fps=${options.frameRate},scale=${options.width}:${options.height}:flags=fast_bilinear`,
-            '-c:v', 'mjpeg',
-            '-q:v', String(options.quality ?? 5),
+            ...output,
+            ...(options.extraOutputArgs ?? []),
             '-f', 'image2pipe',
             '-flush_packets', '1',
             'pipe:1'
         ];
+    }
+
+    /**
+     * Split typed command-line text into arguments, honoring single and double quotes. Backslashes are
+     * literal so Windows paths survive.
+     */
+    public splitArgs(text: string): string[] {
+        return [...(text ?? '').matchAll(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g)].map(x => x[0].replace(/"([^"]*)"|'([^']*)'/g, '$1$2'));
+    }
+
+    /**
+     * Turn the custom input setting into ffmpeg args: a lone url or file name gets its `-i` added
+     */
+    public normalizeCustomInput(args: string[]): string[] {
+        const cleaned = args.map(x => String(x)).filter(x => x.trim() !== '');
+        if (cleaned.length > 0 && !cleaned.includes('-i')) {
+            return [...cleaned.slice(0, -1), '-i', cleaned[cleaned.length - 1]];
+        }
+        return cleaned;
     }
 }
 

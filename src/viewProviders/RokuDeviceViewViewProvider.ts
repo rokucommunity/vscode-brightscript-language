@@ -28,8 +28,8 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
     public readonly id = ViewProviderId.rokuDeviceView;
 
     /**
-     * Streams frames from an HDMI capture device through ffmpeg when the screenshot source setting
-     * is 'captureDevice'. Idle (no process, device released) whenever nothing is asking for frames.
+     * Streams frames from an HDMI capture device (or a custom input) through ffmpeg when the screenshot
+     * source setting is 'captureDevice' or 'ffmpeg'. Idle (no process, device released) whenever nothing is asking for frames.
      */
     protected videoCapture = new VideoCaptureManager(() => deviceViewSettings.getCaptureConfig());
 
@@ -192,7 +192,9 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
             return true;
         });
 
-        this.registerCommand(VscodeCommand.rokuDeviceViewSelectScreenshotSource, () => screenshotSourcePicker.pick());
+        this.registerCommand(VscodeCommand.rokuDeviceViewSelectScreenshotSource, () => this.selectVideoSource());
+        this.registerCommand(VscodeCommand.rokuDeviceViewConfigureCapture, () => screenshotSourcePicker.configureCapture());
+        this.registerCommand(VscodeCommand.rokuDeviceViewSelectFfmpeg, () => screenshotSourcePicker.pickFfmpeg());
 
         this.addMessageCommandCallback(ViewProviderCommand.runScreenshotSourceAction, async (message) => {
             await this.runScreenshotSourceAction(message.context?.action);
@@ -214,7 +216,7 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
         );
 
         this.addMessageCommandCallback(ViewProviderCommand.getScreenshot, async (message) => {
-            if (deviceViewSettings.getScreenshotSource() === 'captureDevice') {
+            if (deviceViewSettings.getScreenshotSource() !== 'roku') {
                 await this.sendCaptureFrame(message);
                 return true;
             }
@@ -266,11 +268,47 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
     }
 
     /**
+     * Let the user choose what this view shows, across every kind of source
+     */
+    private async selectVideoSource() {
+        const cloudDevices = (this.dependencies.deviceManager?.getAllDevices?.() ?? [])
+            .filter((device) => device.rce)
+            .map((device) => ({
+                id: device.rce.id,
+                name: this.dependencies.deviceManager.getDeviceDisplayName(device),
+                status: device.rce.status
+            }));
+        const result = await screenshotSourcePicker.pick({
+            cloudDevices: cloudDevices,
+            activeCloudDeviceId: this.rceStreamSession.isActive ? this.rceStreamSession.deviceId : undefined,
+            hasCloudAccount: await this.dependencies.rceManager?.hasToken() ?? false
+        });
+        if (result?.source === 'cloud') {
+            //remembered like a sideloaded one, so reopening the view resumes it
+            this.lastSideloadedRceDevice = { id: result.device.id, name: result.device.name };
+            await this.watchRceDevice(result.device.id, result.device.name);
+        } else if (result) {
+            //a cloud stream covers the whole view, so the new source would otherwise stay hidden behind it
+            this.leaveRceStream();
+        }
+    }
+
+    /**
+     * Stop any cloud emulator stream (or its stopped/error screen) and return the webview to the
+     * screenshot source
+     */
+    private leaveRceStream() {
+        this.lastSideloadedRceDevice = undefined;
+        this.rceStreamSession.stop();
+        this.postOrQueueMessage(this.createEventMessage(ViewProviderEvent.onRceStreamStopped, {}));
+    }
+
+    /**
      * Buttons in the webview's capture status banner
      */
     private async runScreenshotSourceAction(action: string) {
         if (action === 'selectSource') {
-            await screenshotSourcePicker.pick();
+            await this.selectVideoSource();
         } else if (action === 'retry') {
             await this.videoCapture.restart();
         } else if (action === 'installFfmpeg') {
@@ -284,8 +322,8 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
             }
         } else if (action === 'useRoku') {
             await deviceViewSettings.update('screenshotSource', 'roku');
-        } else if (action === 'openSettings') {
-            await vscode.commands.executeCommand('workbench.action.openSettings', deviceViewSettingsSection);
+        } else if (action === 'configureCapture') {
+            await screenshotSourcePicker.configureCapture();
         }
     }
 
@@ -296,7 +334,7 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
             return;
         }
         const source = deviceViewSettings.getScreenshotSource();
-        const status: CaptureStatus = source === 'captureDevice' ? this.videoCapture.status : { state: 'stopped' };
+        const status: CaptureStatus = source === 'roku' ? { state: 'stopped' } : this.videoCapture.status;
         const config = deviceViewSettings.getCaptureConfig();
         this.postMessage(this.createEventMessage(ViewProviderEvent.onScreenshotSourceChanged, {
             source: source,

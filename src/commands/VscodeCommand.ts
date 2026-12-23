@@ -8,6 +8,8 @@ export enum VscodeCommand {
     rokuDeviceViewShowRceStream = 'extension.brightscript.rokuDeviceView.showRceStream',
     rokuDeviceViewOpenVideoEditor = 'extension.brightscript.rokuDeviceView.openVideoEditor',
     rokuDeviceViewSelectScreenshotSource = 'extension.brightscript.rokuDeviceView.selectScreenshotSource',
+    rokuDeviceViewConfigureCapture = 'extension.brightscript.rokuDeviceView.configureCapture',
+    rokuDeviceViewSelectFfmpeg = 'extension.brightscript.rokuDeviceView.selectFfmpeg',
     rceWatchDeviceById = 'extension.brightscript.rce.watchDeviceById',
     rceWatchDeviceInEditor = 'extension.brightscript.rce.watchDeviceInEditor',
     rceStartDeviceById = 'extension.brightscript.rce.startDeviceById',

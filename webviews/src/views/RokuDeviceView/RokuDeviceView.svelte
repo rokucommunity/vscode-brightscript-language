@@ -19,16 +19,16 @@
         requestScreenshot();
     });
 
-    //where frames come from: the Roku's screenshot API, or an HDMI capture device through ffmpeg
+    //where frames come from: the Roku's screenshot API, or an HDMI capture device or custom input through ffmpeg
     type CaptureStatus =
         { state: 'stopped' } |
         { state: 'starting'; deviceName: string } |
-        { state: 'running'; deviceName: string; ffmpegVersion?: string } |
-        { state: 'error'; errorKind: 'ffmpegNotFound' | 'noDeviceSelected' | 'deviceFailed'; message: string; deviceName?: string };
-    let screenshotSource: 'roku' | 'captureDevice' = 'roku';
+        { state: 'running'; deviceName: string; ffmpegVersion?: string; mode?: string } |
+        { state: 'error'; errorKind: 'ffmpegNotFound' | 'noDeviceSelected' | 'noInputConfigured' | 'invalidMode' | 'deviceFailed'; message: string; deviceName?: string };
+    let screenshotSource: 'roku' | 'captureDevice' | 'ffmpeg' = 'roku';
     let captureDeviceName = '';
     let captureStatus: CaptureStatus = { state: 'stopped' };
-    $: isCaptureSource = screenshotSource === 'captureDevice';
+    $: isCaptureSource = screenshotSource !== 'roku';
     //a capture device doesn't need RTA/a sideloaded channel, so it can show a picture even when no
     //Roku is connected
     $: canShowScreenshots = deviceAvailable || isCaptureSource;
@@ -48,12 +48,13 @@
         }
     });
 
-    function runScreenshotSourceAction(action: 'selectSource' | 'retry' | 'installFfmpeg' | 'locateFfmpeg' | 'useRoku' | 'openSettings') {
+    function runScreenshotSourceAction(action: 'selectSource' | 'retry' | 'installFfmpeg' | 'locateFfmpeg' | 'useRoku' | 'configureCapture') {
         void intermediary.sendCommand(ViewProviderCommand.runScreenshotSourceAction, { action: action });
     }
 
     //rolling frame-rate and latency stats for the capture badge. latency = time from the frame
-    //arriving from ffmpeg in the extension host to the image being decoded and shown here
+    //arriving from ffmpeg in the extension host to the image being decoded and shown here (it can't
+    //include the time the capture hardware and ffmpeg themselves take)
     let frameTimes: number[] = [];
     let framesPerSecond = 0;
     let frameLatencyMs = 0;
@@ -377,12 +378,15 @@
     }
 
     async function requestScreenshot() {
-        if (!canShowScreenshots || currentlyCapturingScreenshot || rceStreamActive) {
+        //computed here rather than read from the reactive isCaptureSource/canShowScreenshots: this gets
+        //called from event handlers that just changed what those depend on, before svelte updates them
+        const isCaptureRequest = screenshotSource !== 'roku';
+        if (!(deviceAvailable || isCaptureRequest) || currentlyCapturingScreenshot || rceStreamActive) {
             return;
         }
         //a capture error needs the user (or a settings change) to fix it; the status event restarts
         //the loop, so don't hammer the extension with requests that will fail the same way
-        if (isCaptureSource && captureStatus.state === 'error') {
+        if (isCaptureRequest && captureStatus.state === 'error') {
             return;
         }
         clearTimeout(screenshotRetryTimer);
@@ -402,7 +406,7 @@
 
             if (response.success) {
                 if (isInspectingNodes) {
-                    if (isCaptureSource) {
+                    if (isCaptureRequest) {
                         void refreshAppUIInBackground();
                     } else {
                         lastAppUiResponse = await intermediary.getAppUI();
@@ -426,15 +430,15 @@
             } else if (response.errorKind === 'timeout') {
                 //no new frame yet (the picture is static, or the device is still starting): ask again
                 scheduleScreenshotRetry(0);
-            } else if (isCaptureSource && ['ffmpegNotFound', 'noDeviceSelected', 'deviceFailed'].includes(response.errorKind)) {
+            } else if (isCaptureRequest && ['ffmpegNotFound', 'noDeviceSelected', 'noInputConfigured', 'invalidMode', 'deviceFailed'].includes(response.errorKind)) {
                 //the status event carrying this error drives the banner; wait for the user to act
             } else {
-                scheduleScreenshotRetry(isCaptureSource ? 500 : 200);
+                scheduleScreenshotRetry(isCaptureRequest ? 500 : 200);
             }
         } catch(e) {
             currentlyCapturingScreenshot = false;
             console.error('Error requesting screenshot', e);
-            scheduleScreenshotRetry(isCaptureSource ? 500 : 200);
+            scheduleScreenshotRetry(isCaptureRequest ? 500 : 200);
         }
     }
 
@@ -655,12 +659,16 @@
                 {#if captureStatus.errorKind === 'ffmpegNotFound'}
                     <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('installFfmpeg')}>Install ffmpeg</vscode-button>
                     <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('locateFfmpeg')}>Locate ffmpeg...</vscode-button>
+                {:else if captureStatus.errorKind === 'noInputConfigured'}
+                    <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('selectSource')}>Select Video Source</vscode-button>
+                {:else if captureStatus.errorKind === 'invalidMode'}
+                    <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('configureCapture')}>Capture Options</vscode-button>
                 {:else if captureStatus.errorKind === 'noDeviceSelected'}
                     <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('selectSource')}>Select Capture Device</vscode-button>
                 {:else}
                     <vscode-button appearance="primary" on:click={() => runScreenshotSourceAction('retry')}>Retry</vscode-button>
-                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('selectSource')}>Change Device</vscode-button>
-                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('openSettings')}>Settings</vscode-button>
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('selectSource')}>Change Source</vscode-button>
+                    <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('configureCapture')}>Capture Options</vscode-button>
                 {/if}
                 {#if deviceAvailable}
                     <vscode-button appearance="secondary" on:click={() => runScreenshotSourceAction('useRoku')}>Use Roku Screenshots</vscode-button>
@@ -685,7 +693,7 @@
             {#if screenshotUrl}
                 <img
                     id="screenshot"
-                    alt={isCaptureSource ? 'Live video from capture device' : 'Screenshot from Roku device'}
+                    alt={isCaptureSource ? 'Live video through ffmpeg' : 'Screenshot from Roku device'}
                     src="{screenshotUrl}"
                     on:load={onScreenshotLoaded} />
             {:else}
@@ -693,7 +701,7 @@
                     {#if isCaptureSource && captureStatus.state === 'error'}
                         No video
                     {:else if isCaptureSource}
-                        Starting capture device{captureDeviceName ? ` '${captureDeviceName}'` : ''}...
+                        Starting {captureDeviceName || 'capture device'}...
                     {:else}
                         Waiting for a screenshot
                     {/if}
@@ -703,14 +711,13 @@
             {#if isCaptureSource && screenshotUrl && captureStatus.state !== 'error'}
                 <div
                     class="captureBadge"
-                    class:captureBadgeReconnecting={captureStatus.state === 'starting'}
-                    title={captureStatus.state === 'running' && captureStatus.ffmpegVersion ? `${captureDeviceName} (ffmpeg ${captureStatus.ffmpegVersion})` : captureDeviceName}>
+                    class:captureBadgeReconnecting={captureStatus.state === 'starting'}>
                     {#if captureStatus.state === 'starting'}
                         Reconnecting...
                     {:else if !enableScreenshotCaptureAutoRefresh}
                         Paused
                     {:else}
-                        <span class="liveDot"></span>{framesPerSecond} fps · {frameLatencyMs} ms
+                        <span class="liveDot"></span>{framesPerSecond} fps · {frameLatencyMs} ms{captureStatus.state === 'running' && captureStatus.mode ? ` · ${captureStatus.mode}` : ''}
                     {/if}
                 </div>
             {/if}
@@ -724,8 +731,8 @@
                 <ConnectToDeviceButton showCaption={false} />
             </div>
             <div class="captureHint">
-                Have an HDMI capture device?
-                <vscode-link href="#" on:click|preventDefault={() => runScreenshotSourceAction('selectSource')}>Stream from it instead</vscode-link>
+                Have an HDMI capture device or a cloud emulator?
+                <vscode-link href="#" on:click|preventDefault={() => runScreenshotSourceAction('selectSource')}>Choose a video source</vscode-link>
             </div>
         </div>
     {/if}
