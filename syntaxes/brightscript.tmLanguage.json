@@ -478,6 +478,19 @@
                 }
             ]
         },
+        "inherited_class_name": {
+            "comment": "The parent in `extends a.b.Parent`: each name part is the inherited class color, and the dots are plain punctuation",
+            "patterns": [
+                {
+                    "match": "\\.",
+                    "name": "punctuation.accessor.brs"
+                },
+                {
+                    "match": "(?i)[a-z0-9_]+",
+                    "name": "entity.other.inherited-class.brs"
+                }
+            ]
+        },
         "class_declaration": {
             "name": "meta.class.brs",
             "begin": "(?i)^[ \\t]*(class)[ \\t]+([a-z0-9_]+)(?:[ \\t]+(extends)(?:[ \\t]+([a-z0-9_.]+))?)?",
@@ -492,7 +505,11 @@
                     "name": "storage.modifier.brs"
                 },
                 "4": {
-                    "name": "entity.other.inherited-class.brs"
+                    "patterns": [
+                        {
+                            "include": "#inherited_class_name"
+                        }
+                    ]
                 }
             },
             "end": "(?i)(?<![_[:alnum:]])(?<!\\.)\\s*(end\\s*class)\\b",
@@ -919,7 +936,11 @@
                     "name": "storage.modifier.brs"
                 },
                 "4": {
-                    "name": "entity.other.inherited-class.brs"
+                    "patterns": [
+                        {
+                            "include": "#inherited_class_name"
+                        }
+                    ]
                 }
             },
             "patterns": [

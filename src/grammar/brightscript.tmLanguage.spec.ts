@@ -1698,7 +1698,11 @@ describe('brightscript.tmlanguage.json', () => {
         it('colors a class that extends a namespaced class', async () => {
             await testGrammar(`
                  class Person extends alpha.beta.Human
-                '                     ^^^^^^^^^^^^^^^^ entity.other.inherited-class.brs
+                '                                ^^^^^ entity.other.inherited-class.brs
+                '                               ^ punctuation.accessor.brs - entity.other.inherited-class.brs
+                '                           ^^^^ entity.other.inherited-class.brs
+                '                          ^ punctuation.accessor.brs - entity.other.inherited-class.brs
+                '                     ^^^^^ entity.other.inherited-class.brs
                 '             ^^^^^^^ storage.modifier.brs
                 '      ^^^^^^ entity.name.type.class.brs
                 '^^^^^ storage.type.class.brs
@@ -2341,7 +2345,11 @@ describe('brightscript.tmlanguage.json', () => {
         it('colors an interface that extends a namespaced interface', async () => {
             await testGrammar(`
                  interface Child extends alpha.beta.Person
-                '                        ^^^^^^^^^^^^^^^^^ entity.other.inherited-class.brs
+                '                                   ^^^^^^ entity.other.inherited-class.brs
+                '                                  ^ punctuation.accessor.brs - entity.other.inherited-class.brs
+                '                              ^^^^ entity.other.inherited-class.brs
+                '                             ^ punctuation.accessor.brs - entity.other.inherited-class.brs
+                '                        ^^^^^ entity.other.inherited-class.brs
                 '                ^^^^^^^ storage.modifier.brs
                 '          ^^^^^ entity.name.type.interface.brs
                 '^^^^^^^^^ storage.type.interface.brs
