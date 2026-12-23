@@ -239,7 +239,10 @@ export let vscode = {
         registerCustomEditorProvider: () => { },
         registerWebviewPanelSerializer: () => { },
         withProgress: (options, action) => {
-            return action();
+            return action(
+                { report: () => { } },
+                { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) }
+            );
         },
         showInputBox: () => {
             return Promise.resolve(undefined);
