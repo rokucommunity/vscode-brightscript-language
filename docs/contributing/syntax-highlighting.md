@@ -15,7 +15,7 @@ Use `--compare` with any git ref to see what your change does. You get a `.befor
 npm run syntax-colorize -- path/to/main.bs --compare origin/master
 ```
 
-Pull requests that change a grammar need to include the before and after images. Drag them into the description on GitHub. AI agents can't do that, so [`CLAUDE.md`](https://github.com/RokuCommunity/vscode-brightscript-language/blob/master/CLAUDE.md) has steps for publishing them from the command line.
+Pull requests that change a grammar need to include the before and after images. Drag them into the description on GitHub. AI agents can't do that, so [`AGENTS.md`](https://github.com/RokuCommunity/vscode-brightscript-language/blob/master/AGENTS.md) has steps for publishing them from the command line.
 
 | Option | Description |
 | --- | --- |
