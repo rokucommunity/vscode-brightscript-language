@@ -50,10 +50,11 @@
         "install-local": "npm i && ts-node scripts/install-local.ts",
         "install-pull-local": "node scripts/install-local.js --pull",
         "uninstall-local": "node scripts/uninstall-local.js",
-        "build-docs": "cd docs && npm install && npm run build",
-        "watch-docs": "cd docs && npm install && npm run watch",
+        "docs": "cd docs && npm install --no-audit --no-fund && node scripts/site.mjs start",
+        "build-docs": "cd docs && npm install --no-audit --no-fund && node scripts/site.mjs build",
         "releases": "ts-node scripts/releases.ts",
-        "sync-launch-settings": "ts-node scripts/sync-launch-settings.ts"
+        "sync-launch-settings": "ts-node scripts/sync-launch-settings.ts",
+        "syntax-colorize": "ts-node scripts/syntax-colorize.ts"
     },
     "dependencies": {
         "@rokucommunity/logger": "^0.4.2",
@@ -82,7 +83,7 @@
         "pretty-bytes": "^5.6.0",
         "resolve": "^1.22.8",
         "roku-debug": "^0.24.6",
-        "roku-deploy": "^4.0.0-alpha.9",
+        "roku-deploy": "^4.0.0-alpha.10",
         "roku-test-automation": "^3.0.0-alpha.4",
         "semver": "^7.1.3",
         "source-map": "^0.7.3",
@@ -97,6 +98,7 @@
     "devDependencies": {
         "@deboxsoft/cpx": "^1.5.0",
         "@parcel/watcher": "^2.0.7",
+        "@resvg/resvg-js": "^2.6.2",
         "@types/chai": "^4.1.5",
         "@types/chalk": "^2.2.0",
         "@types/clone-deep": "^4.0.3",
@@ -122,6 +124,7 @@
         "chalk": "^4.1.2",
         "changelog-parser": "^2.8.0",
         "deferred": "^0.7.11",
+        "dejavu-fonts-ttf": "^2.37.3",
         "esbuild": "^0.28.0",
         "eslint": "^8.10.0",
         "eslint-plugin-bridge": "file:eslint-local-rules",
@@ -136,10 +139,14 @@
         "sinon": "^7.2.3",
         "source-map-support": "^0.5.21",
         "terminal-overwrite": "^2.0.1",
+        "tm-grammars": "^1.34.1",
+        "tm-themes": "^1.12.13",
         "ts-node": "^10.9.1",
         "tslib": "^2.3.1",
         "typescript": "^4.7.4",
         "typescript-json-schema": "^0.50.1",
+        "vscode-oniguruma": "^2.0.1",
+        "vscode-textmate": "^9.4.1",
         "vscode-tmgrammar-test": "^0.0.11",
         "yargs": "^16.2.0"
     },
@@ -621,6 +628,26 @@
                     "command": "extension.brightscript.devicesView.deviceMenu.refreshDevice",
                     "when": "view == devicesView && viewItem =~ /^device\\b/",
                     "group": "6_device_management@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "view == devicesView && viewItem =~ /-notHidden\\b/",
+                    "group": "7_visibility@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
+                    "group": "7_visibility@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "view == devicesView && viewItem =~ /-notHidden\\b/",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
+                    "group": "inline@1"
                 }
             ],
             "explorer/context": [
@@ -746,6 +773,20 @@
                     "command": "extension.brightscript.devicesView.toggleFilter.cloud.active",
                     "when": "brightscript.devicesView.filter.cloud",
                     "group": "5_kind@2"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                    "when": "!brightscript.devicesView.filter.hidden",
+                    "group": "6_hidden@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
+                    "when": "brightscript.devicesView.filter.hidden",
+                    "group": "6_hidden@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.unhideAllDevices",
+                    "group": "6_hidden@2"
                 },
                 {
                     "command": "extension.brightscript.devicesView.resetFilters",
@@ -907,6 +948,22 @@
                 },
                 {
                     "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                    "when": "false"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
                     "when": "false"
                 }
             ]
@@ -1252,6 +1309,7 @@
                                 }
                             },
                             "autoRunSgDebugCommands": {
+                                "description": "SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (e.g. `chanperf -r 10` or `clear_launch_caches`).",
                                 "type": "array",
                                 "items": {
                                     "anyOf": [
@@ -1291,6 +1349,7 @@
                                 }
                             },
                             "fileLogging": {
+                                "description": "Write the device output and the RokuCommunity debugger logs to files. `true` uses the default settings, or pass an object to configure each log.",
                                 "oneOf": [
                                     {
                                         "type": "object",
@@ -1688,6 +1747,7 @@
                                 "description": "Port for sending SceneGraph debug commands"
                             },
                             "remoteControlMode": {
+                                "description": "Turn remote control mode on when a debug session starts and off when it ends. `true` does both, or pass an object to choose.",
                                 "oneOf": [
                                     {
                                         "type": "object",
@@ -1897,7 +1957,7 @@
                             "original"
                         ],
                         "default": "split",
-                        "description": "Forces all composite keywords (i.e. 'elseif', 'endwhile', etc...) to be consistent. If 'split', they are split into their alternatives ('else if', 'end while'). If 'combine', they are combined ('elseif', 'endwhile'). If null, they are not modified.",
+                        "description": "Forces all composite keywords (e.g. 'elseif', 'endwhile') to be consistent. If 'split', they are split into their alternatives ('else if', 'end while'). If 'combine', they are combined ('elseif', 'endwhile'). If null, they are not modified.",
                         "scope": "resource"
                     },
                     "brightscript.format.removeTrailingWhiteSpace": {
@@ -2501,7 +2561,7 @@
                     "brightscript.format.formatInteriorWhitespace": {
                         "type": "boolean",
                         "default": true,
-                        "description": "If true, all whitespace between items is reduced to exactly 1 space character,and certain keywords and operators are padded with whitespace (i.e. `1+1` becomes `1 + 1`)",
+                        "description": "If true, all whitespace between items is reduced to exactly 1 space character, and certain keywords and operators are padded with whitespace (e.g. `1+1` becomes `1 + 1`)",
                         "scope": "resource"
                     },
                     "brightscript.format.insertSpaceBeforeFunctionParenthesis": {
@@ -2849,6 +2909,12 @@
                         "default": true,
                         "description": "Show Roku Cloud Emulator devices in the Devices view.",
                         "scope": "application"
+                    },
+                    "brightscript.devicesView.filters.hidden": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices you have hidden in the Devices view. Hide a device with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
+                        "scope": "application"
                     }
                 }
             },
@@ -2921,6 +2987,12 @@
                         "default": true,
                         "description": "Show Roku Cloud Emulator devices in the device quick pick.",
                         "scope": "application"
+                    },
+                    "brightscript.deviceQuickPick.filters.hidden": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Show devices you have hidden in the device quick pick. Hide a device in the Devices view with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
+                        "scope": "application"
                     }
                 }
             },
@@ -2934,6 +3006,7 @@
                         "scope": "resource"
                     },
                     "brightscript.debug.autoRunSgDebugCommands": {
+                        "description": "SceneGraph debug commands to run on port 8080 of the device at the start of a debug session. Supports the shorthands `chanperf`, `fpsdisplay`, `logrendezvous` and `brightscript_warnings 0`, or any other SceneGraph debug command (e.g. `chanperf -r 10` or `clear_launch_caches`).",
                         "type": "array",
                         "items": {
                             "anyOf": [
@@ -3408,6 +3481,7 @@
                         "scope": "resource"
                     },
                     "brightscript.debug.fileLogging": {
+                        "description": "Write the device output and the RokuCommunity debugger logs to files. `true` uses the default settings, or pass an object to configure each log.",
                         "oneOf": [
                             {
                                 "type": "object",
@@ -3557,6 +3631,7 @@
                         "scope": "resource"
                     },
                     "brightscript.debug.remoteControlMode": {
+                        "description": "Turn remote control mode on when a debug session starts and off when it ends. `true` does both, or pass an object to choose.",
                         "oneOf": [
                             {
                                 "type": "object",
@@ -4248,6 +4323,21 @@
                 "category": "BrightScript"
             },
             {
+                "command": "extension.brightscript.devicesView.toggleFilter.hidden",
+                "title": "☐ Hidden",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.toggleFilter.hidden.active",
+                "title": "☑ Hidden",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.unhideAllDevices",
+                "title": "Unhide All Devices",
+                "category": "BrightScript"
+            },
+            {
                 "command": "extension.brightscript.devicesView.resetFilters",
                 "title": "Reset Filters",
                 "category": "BrightScript"
@@ -4399,6 +4489,18 @@
             {
                 "command": "extension.brightscript.devicesView.deviceMenu.editInWorkspaceSettings",
                 "title": "📁 Edit in Workspace Settings",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                "title": "⊘ Hide Device",
+                "icon": "$(eye-closed)",
+                "category": "BrightScript"
+            },
+            {
+                "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                "title": "⊙ Unhide Device",
+                "icon": "$(eye)",
                 "category": "BrightScript"
             },
             {

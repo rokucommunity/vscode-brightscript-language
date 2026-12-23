@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { EventEmitter } from 'eventemitter3';
-import { RceManagementClient } from 'roku-deploy';
+import { RceManagementClient, isRceManagementApiError } from 'roku-deploy';
 import type { DeviceType, IceServer, User } from 'roku-deploy';
+import { util } from '../util';
 
 /**
  * Owns the Roku Cloud Emulator (RCE) accounts and the shared management-api client.
@@ -244,6 +245,46 @@ export class RceManager {
     }
 
     /**
+     * How long add-account waits for the management api to confirm a token before reporting it
+     * unreachable (the api normally answers in well under a second)
+     */
+    private static readonly tokenValidationTimeoutMs = 15_000;
+
+    /**
+     * validateToken, bounded by a timeout and a cancellation token. An api error response means the
+     * token was rejected; anything else (timeout, network failure) means it could not be checked.
+     */
+    private async validateTokenWithTimeout(token: string, cancellationToken: vscode.CancellationToken): Promise<TokenValidationResult> {
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        let cancellationListener: vscode.Disposable | undefined;
+        const giveUp = new Promise<TokenValidationResult>((resolve) => {
+            timeoutId = setTimeout(() => {
+                resolve({
+                    outcome: 'unreachable',
+                    message: `no response after ${RceManager.tokenValidationTimeoutMs / 1000} seconds`,
+                    advice: util.getFrozenHttpsAdvice()
+                });
+            }, RceManager.tokenValidationTimeoutMs);
+            cancellationListener = cancellationToken.onCancellationRequested(() => resolve({ outcome: 'cancelled' }));
+        });
+        const validate = this.validateToken(token).then(
+            (user): TokenValidationResult => ({ outcome: 'valid', user: user }),
+            (error): TokenValidationResult => {
+                if (isRceManagementApiError(error)) {
+                    return { outcome: 'rejected', message: error.message };
+                }
+                return { outcome: 'unreachable', message: (error as Error)?.message ?? String(error) };
+            }
+        );
+        try {
+            return await Promise.race([validate, giveUp]);
+        } finally {
+            clearTimeout(timeoutId);
+            cancellationListener?.dispose();
+        }
+    }
+
+    /**
      * The default label for an account, derived from the authenticated user (for example `chrisdp (fubo)`)
      */
     private buildDefaultAccountName(user: User): string {
@@ -268,19 +309,33 @@ export class RceManager {
             return;
         }
 
-        //validate the token against the management api before saving it, and learn who it belongs to
-        let user: User;
-        try {
-            user = await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: 'Validating Cloud Emulator token' },
-                () => this.validateToken(token)
-            );
-        } catch (e) {
-            void vscode.window.showErrorMessage(`Cloud Emulator token was rejected: ${(e as Error).message}`);
+        //validate the token against the management api before saving it, and learn who it belongs to.
+        //Bounded and cancellable: a stalled network must never leave the progress notification
+        //spinning forever
+        const validation = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Notification, title: 'Validating Cloud Emulator token', cancellable: true },
+            (_progress, cancellationToken) => this.validateTokenWithTimeout(token, cancellationToken)
+        );
+        if (validation.outcome === 'cancelled') {
             return;
         }
+        if (validation.outcome === 'rejected') {
+            void vscode.window.showErrorMessage(`Cloud Emulator token was rejected: ${validation.message}`);
+            return;
+        }
+        if (validation.outcome === 'unreachable') {
+            //the token itself may be fine; let the user keep it rather than throwing their paste away
+            const saveAnywayLabel = 'Save Without Validating';
+            const choice = await vscode.window.showWarningMessage(
+                `Could not reach the Cloud Emulator API to validate the token (${validation.message}). ${validation.advice ?? 'Check your network or proxy settings.'}`,
+                saveAnywayLabel
+            );
+            if (choice !== saveAnywayLabel) {
+                return;
+            }
+        }
 
-        const defaultName = this.buildDefaultAccountName(user);
+        const defaultName = validation.outcome === 'valid' ? this.buildDefaultAccountName(validation.user) : 'Cloud Emulator account';
         const nameInput = await vscode.window.showInputBox({
             title: 'Cloud Emulator account name',
             prompt: 'A label for this account (leave as-is to use the name from the account itself)',
@@ -380,6 +435,12 @@ export class RceDeviceNotRunningError extends Error {
         return (error as Error)?.name === 'RceDeviceNotRunningError';
     }
 }
+
+type TokenValidationResult =
+    | { outcome: 'valid'; user: User }
+    | { outcome: 'rejected'; message: string }
+    | { outcome: 'unreachable'; message: string; advice?: string }
+    | { outcome: 'cancelled' };
 
 export interface RceAccount {
     name: string;

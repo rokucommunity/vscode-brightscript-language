@@ -1,7 +1,10 @@
 import { expect } from 'chai';
+import { createSandbox } from 'sinon';
 import type { RceDevice, RceManagementClient } from 'roku-deploy';
 import type { RceManager } from '../managers/RceManager';
 import { RceFinder } from './RceFinder';
+
+const sinon = createSandbox();
 
 describe('RceFinder', () => {
     let finder: RceFinder;
@@ -30,6 +33,7 @@ describe('RceFinder', () => {
     });
 
     afterEach(() => {
+        sinon.restore();
         finder.dispose();
     });
 
@@ -66,6 +70,26 @@ describe('RceFinder', () => {
 
         expect(deviceEvents).to.eql([]);
         expect(errors.map(e => e.message)).to.eql(['boom']);
+    });
+
+    it('fails a poll that never gets a response, and can poll again afterwards', async () => {
+        client = { listDevices: () => new Promise<RceDevice[]>(() => { }) };
+        const deviceEvents: RceDevice[][] = [];
+        const errors: Error[] = [];
+        finder.on('devices', (result: RceDevice[]) => deviceEvents.push(result));
+        finder.on('error', (e: Error) => errors.push(e));
+
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const stalledScan = finder.scan();
+        //let the scan reach listDevices before advancing the clock
+        await new Promise(setImmediate);
+        clock.tick(RceFinder.POLL_TIMEOUT_MS);
+        await stalledScan;
+        expect(errors.map(e => e.message)).to.eql(['no response after 20 seconds']);
+
+        client = { listDevices: () => Promise.resolve([]) };
+        await finder.scan();
+        expect(deviceEvents).to.eql([[]]);
     });
 
     it('emits scanStarted before devices, only when a token/client is available', async () => {

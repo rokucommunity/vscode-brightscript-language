@@ -29,6 +29,43 @@ describe('Util', () => {
         });
     });
 
+    describe('getFrozenHttpsAdvice', () => {
+        function setup(options: { execArgv?: string[]; platform?: string; settings?: Record<string, boolean> }) {
+            sinon.stub(process, 'execArgv').value(options.execArgv ?? ['--nolazy', '--inspect-brk=127.0.0.1:53685']);
+            sinon.stub(process, 'platform').value(options.platform ?? 'win32');
+            const settings = { systemCertificates: true, systemCertificatesNode: true, ...options.settings };
+            sinon.stub(util, 'getConfiguration').returns({ get: (key: string) => settings[key] } as any);
+        }
+
+        it('names the setting to change when debugging with F5', () => {
+            setup({});
+            expect(util.getFrozenHttpsAdvice()).to.contain('"http.systemCertificatesNode": false');
+        });
+
+        it('applies to macOS too', () => {
+            setup({ platform: 'darwin' });
+            expect(util.getFrozenHttpsAdvice()).to.exist;
+        });
+
+        it('is undefined outside of a debug session', () => {
+            setup({ execArgv: ['--dns-result-order=ipv4first', '--inspect-port=0'] });
+            expect(util.getFrozenHttpsAdvice()).to.be.undefined;
+        });
+
+        it('is undefined on linux, which does not load certificates in a worker', () => {
+            setup({ platform: 'linux' });
+            expect(util.getFrozenHttpsAdvice()).to.be.undefined;
+        });
+
+        it('is undefined once either certificate setting is off, or in a vscode without the setting', () => {
+            for (const settings of [{ systemCertificatesNode: false }, { systemCertificates: false }, { systemCertificatesNode: undefined }]) {
+                sinon.restore();
+                setup({ settings: settings });
+                expect(util.getFrozenHttpsAdvice()).to.be.undefined;
+            }
+        });
+    });
+
     describe('removeTrailingNewline', () => {
         it('works', () => {
             expect(util.removeTrailingNewline('\r\n')).to.equal('');

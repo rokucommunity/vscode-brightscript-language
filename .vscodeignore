@@ -8,9 +8,11 @@ src/**
 webviews/**
 docs/**
 .tmp/**
+out/**
+AGENTS.md
+CLAUDE.md
 **/*.map
 **/*.spec.js
-developer-guidelines.md
 node_modules/**/*.md
 **/*.d.ts
 **/@types/**/*
