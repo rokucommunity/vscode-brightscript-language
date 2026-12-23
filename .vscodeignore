@@ -8,6 +8,8 @@ src/**
 webviews/**
 docs/**
 .tmp/**
+out/**
+CLAUDE.md
 **/*.map
 **/*.spec.js
 node_modules/**/*.md
