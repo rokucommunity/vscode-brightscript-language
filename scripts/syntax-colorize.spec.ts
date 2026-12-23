@@ -63,6 +63,19 @@ describe('syntax-colorize', () => {
         expect(getX(render([segment('a\tz')]))).to.equal(getX(render([segment('a   '), segment('z')])));
     });
 
+    it('underlines only the text that changed', () => {
+        const getUnderlines = (svg: string) => [...svg.matchAll(/class="change" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)].map(x => [Number(x[1]), Number(x[2])]);
+        const line = [segment('\tab 🐶 cd')];
+        //the tab is 4 columns wide, and the emoji is 2 columns (and 2 js characters)
+        const [[firstX, firstWidth], [secondX, secondWidth]] = getUnderlines(render(line, {
+            changes: [{ line: 1, column: 2, text: 'ab' }, { line: 1, column: 8, text: 'cd' }, { line: 2, column: 1, text: 'other line' }]
+        }));
+        const charWidth = firstWidth / 2;
+        expect(secondWidth).to.equal(firstWidth);
+        expect((secondX - firstX) / charWidth).to.be.closeTo(6, 0.01);
+        expect(getUnderlines(render(line))).to.eql([]);
+    });
+
     it('only renders the requested lines', () => {
         const lines = ['one', 'two', 'three'].map(x => [segment(x)]);
         const { svg } = renderSvg(lines, { title: '', foreground: '#D4D4D4', background: '#1E1E1E', range: { start: 2, end: 2 } });

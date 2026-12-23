@@ -293,6 +293,8 @@ const wideCharacter = /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE
  */
 function layoutLine(line: Line) {
     const pieces: Array<{ text: string; column: number; width: number; segment: Segment }> = [];
+    //the column of each character (by string index), plus where the line ends
+    const charColumns: number[] = [];
     let column = 0;
     for (const segment of line) {
         let piece: typeof pieces[0];
@@ -305,6 +307,8 @@ function layoutLine(line: Line) {
             }
             piece.text += char === '\t' ? ' ' : char;
             piece.width += width;
+            //emoji are two characters long in a js string
+            charColumns.push(...char.split('').map(() => column));
             column += width;
             //whatever comes after an oddly sized character needs its own position
             if (width !== 1 || char === '\t') {
@@ -312,7 +316,8 @@ function layoutLine(line: Line) {
             }
         }
     }
-    return { pieces: pieces, columns: column };
+    charColumns.push(column);
+    return { pieces: pieces, columns: column, charColumns: charColumns };
 }
 
 export interface RenderOptions {
@@ -324,9 +329,9 @@ export interface RenderOptions {
      */
     range?: LineRange;
     /**
-     * Lines to point out (1-based)
+     * Text to underline
      */
-    changedLines?: Set<number>;
+    changes?: Array<Pick<Change, 'line' | 'column' | 'text'>>;
     /**
      * Image pixels per css pixel
      */
@@ -354,14 +359,8 @@ export function renderSvg(lines: Line[], options: RenderOptions) {
         const lineNumber = start + i;
         const top = headerHeight + (i * lineHeight);
         const baseline = top + 14;
-        const isChanged = options.changedLines?.has(lineNumber);
-        if (isChanged) {
-            svg.push(
-                `<rect y="${top}" width="100%" height="${lineHeight}" fill="${changedColor}" fill-opacity="0.12"/>`,
-                `<rect y="${top}" width="4" height="${lineHeight}" fill="${changedColor}"/>`
-            );
-        }
-        svg.push(`<text x="${padding}" y="${baseline}" fill="${isChanged ? changedColor : '#858585'}" xml:space="preserve">${String(lineNumber).padStart(gutterColumns)}</text>`);
+        const changes = options.changes?.filter(x => x.line === lineNumber) ?? [];
+        svg.push(`<text x="${padding}" y="${baseline}" fill="${changes.length > 0 ? changedColor : '#858585'}" xml:space="preserve">${String(lineNumber).padStart(gutterColumns)}</text>`);
 
         for (const { text, column, width: columns, segment } of layouts[i].pieces) {
             const x = (codeX + (column * charWidth)).toFixed(3);
@@ -380,6 +379,11 @@ export function renderSvg(lines: Line[], options: RenderOptions) {
                 const style = `${segment.bold ? ' font-weight="bold"' : ''}${segment.italic ? ' font-style="oblique"' : ''}`;
                 svg.push(`<text x="${x}" y="${baseline}" fill="${segment.foreground}"${style} xml:space="preserve">${escapeXml(text)}</text>`);
             }
+        }
+        for (const change of changes) {
+            const startColumn = layouts[i].charColumns[change.column - 1];
+            const endColumn = layouts[i].charColumns[change.column - 1 + change.text.length];
+            svg.push(`<rect class="change" x="${(codeX + (startColumn * charWidth)).toFixed(3)}" y="${baseline + 3}" width="${((endColumn - startColumn) * charWidth).toFixed(3)}" height="1.5" fill="${changedColor}"/>`);
         }
     }
     svg.push('</svg>');
@@ -465,14 +469,14 @@ export async function run(options: RunOptions) {
             throw new Error(`Line ${range.start} is past the end of ${name}, which has ${lineCount} lines`);
         }
 
-        const write = async (lines: Line[], suffix: string, label: string, changedLines?: Set<number>) => {
+        const write = async (lines: Line[], suffix: string, label: string, changes?: Change[]) => {
             const imagePath = path.join(options.outDir, `${outputName}${suffix}.png`);
             await fsExtra.outputFile(imagePath, renderPng(lines, {
                 title: name + label,
                 foreground: after.foreground,
                 background: after.background,
                 range: range,
-                changedLines: changedLines,
+                changes: changes,
                 scale: options.scale
             }));
             imagePaths.push(imagePath);
@@ -488,8 +492,8 @@ export async function run(options: RunOptions) {
         const beforeLines = await before.colorize(file, code);
         const changes = findChanges(beforeLines, afterLines).filter(x => !range || (x.line >= range.start && x.line <= range.end));
         const changedLines = new Set(changes.map(x => x.line));
-        await write(beforeLines, '.before', ` (before: ${options.compare})`, changedLines);
-        await write(afterLines, '.after', ' (after)', changedLines);
+        await write(beforeLines, '.before', ` (before: ${options.compare})`, changes);
+        await write(afterLines, '.after', ' (after)', changes);
 
         console.log(changes.length === 0 ? '  no visible changes' : `  visible changes on ${changedLines.size} line(s):`);
         for (const change of changes) {

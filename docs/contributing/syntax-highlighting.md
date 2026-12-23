@@ -9,7 +9,7 @@ The TextMate grammars in [`syntaxes/`](https://github.com/RokuCommunity/vscode-b
 npm run syntax-colorize -- path/to/main.bs "path/to/components/**/*.xml"
 ```
 
-Use `--compare` with any git ref to see what your change does. You get a `.before.png` (the grammars from that ref) and an `.after.png` (your working tree), with the lines that look different marked in both. It also lists every visible change, along with its colors and scopes.
+Use `--compare` with any git ref to see what your change does. You get a `.before.png` (the grammars from that ref) and an `.after.png` (your working tree), with the text that looks different underlined in both. It also lists every visible change, along with its colors and scopes.
 
 ```bash
 npm run syntax-colorize -- path/to/main.bs --compare origin/master
