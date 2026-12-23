@@ -631,6 +631,16 @@
                     "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
                     "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
                     "group": "7_visibility@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
+                    "when": "view == devicesView && viewItem =~ /-notHidden\\b/",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
+                    "when": "view == devicesView && viewItem =~ /-isHidden\\b/",
+                    "group": "inline@1"
                 }
             ],
             "explorer/context": [
@@ -4470,12 +4480,14 @@
             },
             {
                 "command": "extension.brightscript.devicesView.deviceMenu.hideDevice",
-                "title": "🙈 Hide Device",
+                "title": "⊘ Hide Device",
+                "icon": "$(eye-closed)",
                 "category": "BrightScript"
             },
             {
                 "command": "extension.brightscript.devicesView.deviceMenu.unhideDevice",
-                "title": "👁 Unhide Device",
+                "title": "⊙ Unhide Device",
+                "icon": "$(eye)",
                 "category": "BrightScript"
             },
             {
