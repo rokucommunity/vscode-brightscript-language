@@ -2906,7 +2906,7 @@
                     "brightscript.devicesView.filters.hidden": {
                         "type": "boolean",
                         "default": false,
-                        "description": "Show devices you have hidden in the Devices view. Hide a device by right-clicking it and choosing \"Hide Device\".",
+                        "description": "Show devices you have hidden in the Devices view. Hide a device with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
                         "scope": "application"
                     }
                 }
@@ -2984,7 +2984,7 @@
                     "brightscript.deviceQuickPick.filters.hidden": {
                         "type": "boolean",
                         "default": false,
-                        "description": "Show devices you have hidden in the device quick pick. Hide a device by right-clicking it in the Devices view and choosing \"Hide Device\".",
+                        "description": "Show devices you have hidden in the device quick pick. Hide a device in the Devices view with the eye button on its row, or by right-clicking it and choosing \"Hide Device\".",
                         "scope": "application"
                     }
                 }
