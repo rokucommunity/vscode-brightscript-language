@@ -9,6 +9,7 @@
     import Loader from '../../shared/Loader.svelte';
     import VscodeDropdown from '../../shared/vscode-ui-toolkit/VscodeDropdown.svelte';
     import DeviceTypeIcon from './DeviceTypeIcon.svelte';
+    import { buildRuntimeOptions, formatRuntimeOption, resolveRuntimeSeconds } from './RuntimeOptions';
     import { ViewProviderCommand } from '../../../../src/viewProviders/ViewProviderCommand';
     import { ViewProviderEvent } from '../../../../src/viewProviders/ViewProviderEvent';
 
@@ -19,6 +20,9 @@
     let hasToken = false;
     let devices: RceStateDevice[] | undefined = undefined;
     let stateError: string | undefined = undefined;
+    let loadError: string | undefined = undefined;
+    //true while the account controls are showing but the api-backed device list has not arrived yet
+    let devicesLoading = false;
 
     let showCreateDeviceForm = false;
     let creatingDevice = false;
@@ -30,37 +34,10 @@
     let deviceActionError: string | undefined = undefined;
     let deviceActionsInFlight: Record<number, boolean> = {};
 
-    //max-runtime choices offered when starting a device, capped by the org's runtime limit; the
-    //limit itself becomes the top choice when the presets don't land on it exactly. Picks are kept
-    //outside DeviceDetailsState so a details refetch does not reset them
-    const runtimeHourPresets = [1, 2, 4, 8, 16, 24, 48];
-    const defaultRuntimeHours = 1;
-    let selectedRuntimeHoursByDeviceId: Record<number, number> = {};
+    //runtime picks are kept outside DeviceDetailsState so a details refetch does not reset them
+    let selectedRuntimeSecondsByDeviceId: Record<number, number> = {};
     let maxProjectRuntimeSeconds: number | undefined = undefined;
-    $: runtimeHourOptions = buildRuntimeHourOptions(maxProjectRuntimeSeconds);
-
-    function buildRuntimeHourOptions(orgMaxRuntimeSeconds: number | undefined): number[] {
-        if (!orgMaxRuntimeSeconds) {
-            return runtimeHourPresets;
-        }
-        const maxHours = orgMaxRuntimeSeconds / 3600;
-        const options = runtimeHourPresets.filter((hours) => hours <= maxHours);
-        if (!options.includes(maxHours)) {
-            options.push(maxHours);
-        }
-        return options;
-    }
-
-    /**
-     * Resolves the hours a start request should use: the user's pick when the current option list
-     * still offers it (an account switch can lower the cap), otherwise the default.
-     */
-    function resolveRuntimeHours(pickedHours: number | undefined, availableOptions: number[]): number {
-        if (pickedHours !== undefined && availableOptions.includes(pickedHours)) {
-            return pickedHours;
-        }
-        return availableOptions.includes(defaultRuntimeHours) ? defaultRuntimeHours : availableOptions[0];
-    }
+    $: runtimeOptions = buildRuntimeOptions(maxProjectRuntimeSeconds);
 
     //firmware choices offered when starting a device, filtered per device type at render time.
     //Like the runtime picks, firmware picks live outside DeviceDetailsState so a details refetch
@@ -123,14 +100,29 @@
     });
 
     function applyState(state) {
+        const accountChanged = state.activeAccountName !== activeAccountName;
         accounts = state.accounts ?? [];
         activeAccountName = state.activeAccountName;
         hasToken = state.hasToken;
+        loading = false;
+        //the account-only state sent before the api answers: render the account controls now.
+        //Device data already shown stays in place until the full state arrives, unless it belongs
+        //to a different account
+        if (state.devicesLoading) {
+            if (accountChanged) {
+                devices = undefined;
+                stateError = undefined;
+                maxProjectRuntimeSeconds = undefined;
+                firmwareVersions = undefined;
+            }
+            devicesLoading = devices === undefined;
+            return;
+        }
+        devicesLoading = false;
         devices = state.devices;
         maxProjectRuntimeSeconds = state.maxProjectRuntimeSeconds;
         firmwareVersions = state.firmwareVersions;
         stateError = state.error;
-        loading = false;
         ensureRowSnapshotDetails(devices);
     }
 
@@ -185,6 +177,12 @@
         try {
             const state = await intermediary.sendCommand(ViewProviderCommand.getRceState);
             applyState(state);
+            loadError = undefined;
+        } catch (error) {
+            //without this the panel spins forever on a failed state request
+            console.error('Failed to load Cloud Emulator state', error);
+            loadError = `Failed to load Cloud Emulator state: ${error?.message ?? error}`;
+            loading = false;
         } finally {
             refreshingState = false;
         }
@@ -248,7 +246,7 @@
                 deviceId: device.id,
                 snapshotId: snapshotId,
                 firmwareVersionId: firmwareVersionId,
-                maxRuntimeSeconds: resolveRuntimeHours(selectedRuntimeHoursByDeviceId[device.id], runtimeHourOptions) * 3600,
+                maxRuntimeSeconds: resolveRuntimeSeconds(selectedRuntimeSecondsByDeviceId[device.id], runtimeOptions),
                 snapshotName: confirmation?.snapshotName,
                 replacesLiveSnapshot: confirmation?.replacesLiveSnapshot
             });
@@ -444,8 +442,8 @@
         return !detailsState || (detailsState.loading && detailsState.snapshots === undefined && detailsState.error === undefined);
     }
 
-    function updateSelectedRuntimeHours(deviceId: number, rawHours: string) {
-        selectedRuntimeHoursByDeviceId = { ...selectedRuntimeHoursByDeviceId, [deviceId]: Number(rawHours) };
+    function updateSelectedRuntimeSeconds(deviceId: number, rawSeconds: string) {
+        selectedRuntimeSecondsByDeviceId = { ...selectedRuntimeSecondsByDeviceId, [deviceId]: Number(rawSeconds) };
     }
 
     /**
@@ -1040,6 +1038,9 @@
 {:else}
     <div id="container">
         <div class="experimentalBanner"><span class="closedBetaBadge">Closed Beta</span>The Roku Cloud Emulator integration is an experimental feature and may change or break as Roku evolves the service.</div>
+        {#if loadError}
+            <div class="errorBanner">{loadError}</div>
+        {/if}
         {#if accounts.length === 0 && !hasToken}
             <div class="getting-started">
                 <p>No Cloud Emulator accounts are configured yet.</p>
@@ -1076,9 +1077,9 @@
             <div id="devicesHeader">
                 <span class="sectionTitle">Devices</span>
                 <vscode-toolbar-button
-                    icon={refreshingState || finderRefreshing ? 'loading' : 'refresh'}
+                    icon={refreshingState || finderRefreshing || devicesLoading ? 'loading' : 'refresh'}
                     title="Refresh"
-                    class:spinning={refreshingState || finderRefreshing}
+                    class:spinning={refreshingState || finderRefreshing || devicesLoading}
                     on:click={loadState}></vscode-toolbar-button>
                 <vscode-button secondary={showCreateDeviceForm} on:click={toggleCreateDeviceForm}>
                     {showCreateDeviceForm ? 'Cancel' : 'New Device'}
@@ -1100,7 +1101,11 @@
                 </div>
             {/if}
 
-            {#if devices === undefined || devices.length === 0}
+            {#if devices === undefined && devicesLoading}
+                <p class="empty-state">Loading devices…</p>
+            {:else if devices === undefined}
+                <!-- the device list could not be fetched; the error banner above says why -->
+            {:else if devices.length === 0}
                 <p class="empty-state">This account has no devices yet.</p>
             {:else}
                 {#each devices as device (device.id)}
@@ -1147,10 +1152,10 @@
                                 <vscode-single-select
                                     class="runtimeDropdown"
                                     title="Maximum runtime"
-                                    value={String(resolveRuntimeHours(selectedRuntimeHoursByDeviceId[device.id], runtimeHourOptions))}
-                                    on:change={(event) => updateSelectedRuntimeHours(device.id, event.target.value)}>
-                                    {#each runtimeHourOptions as hours}
-                                        <vscode-option value={String(hours)}>{hours}h</vscode-option>
+                                    value={String(resolveRuntimeSeconds(selectedRuntimeSecondsByDeviceId[device.id], runtimeOptions))}
+                                    on:change={(event) => updateSelectedRuntimeSeconds(device.id, event.target.value)}>
+                                    {#each runtimeOptions as runtimeSeconds}
+                                        <vscode-option value={String(runtimeSeconds)}>{formatRuntimeOption(runtimeSeconds)}</vscode-option>
                                     {/each}
                                 </vscode-single-select>
                                 <div class="splitButtonWrapper" bind:this={splitButtonElementsByDeviceId[device.id]}>

@@ -1,110 +1,94 @@
 # BrightScript Tasks
 
-The BrightScript language extension provides a task system that integrates with VS Code's task runner, allowing you to automate common development workflows like building, testing, and linting.
+The extension adds a `brightscript` task type to VS Code's [task system](https://code.visualstudio.com/docs/debugtest/tasks). Use it for the shell commands you run while building a Roku app, such as compiling, linting or running tests, and to build your app before each debug session with [`preLaunchTask`](#building-before-you-debug).
 
-## Features
+A `brightscript` task works like VS Code's built-in `shell` task, with one addition: the [`${folderForFile}`](#folderforfile) variable, which finds a project folder for you. That's especially useful in a workspace with more than one Roku app.
 
-- Custom shell commands with variable substitution
-- Interactive folder selection with glob patterns
-- Environment variables and custom working directories
-- Problem matcher integration for error detection
-- Background task support for watchers
+## Defining a task
+Tasks live in `.vscode/tasks.json`. Each one needs a `type`, a `label` and a `command`:
 
-## Basic Task Configuration
-
-Tasks are defined in `.vscode/tasks.json` in your workspace. Here's a simple example:
-
-```json
+```json title=".vscode/tasks.json"
 {
     "version": "2.0.0",
     "tasks": [
         {
             "type": "brightscript",
-            "label": "Build Project",
+            "label": "build",
             "command": "npx bsc"
         }
     ]
 }
 ```
 
-### Required Properties
+| Property | Description |
+| --- | --- |
+| `type` | Always `"brightscript"` |
+| `label` | The name shown in the task picker, and the name to use in `preLaunchTask` |
+| `command` | The shell command to run |
+| `options.cwd` | The absolute path of the folder to run the command in. Defaults to the workspace folder. |
+| `options.env` | Extra environment variables for the command |
+| `options.shell` | The shell to run the command with (`executable` and `args`). Defaults to your VS Code terminal's shell. |
+| `isBackground` | Set to `true` for commands that keep running, like watchers |
+| `problemMatcher` | How to turn the command's output into entries in the **Problems** panel |
+| `group` | Makes the task the default build or test task, so **Ctrl+Shift+B** (**Cmd+Shift+B**) runs it |
 
-- **type**: Must be `"brightscript"` to use the BrightScript task provider
-- **label**: Display name shown in the task picker
-- **command**: The shell command to execute
+Run a task with **Tasks: Run Task** from the Command Palette.
 
-## Variable Substitution
+## `${folderForFile}`
+`${folderForFile: <glob>}` resolves to the folder that contains a file matching the glob. If more than one file matches, the extension asks you which one to use, so one task can work on any project in the workspace:
 
-BrightScript tasks support variable substitution in the `command` field. Variables are resolved before the command is executed.
-
-### Using `${folderForFile: <glob>}`
-
-The `${folderForFile: <glob>}` variable finds files matching a glob pattern and resolves to the directory containing those files. This is useful in monorepos or multi-project workspaces.
-
-**Example: Build a specific project**
-
-```json
+```json title=".vscode/tasks.json"
 {
     "type": "brightscript",
-    "label": "Build Selected Project",
+    "label": "build selected project",
     "command": "cd ${folderForFile: **/bsconfig.json} && npx bsc"
 }
 ```
 
-When you run this task:
-- If one `bsconfig.json` is found, it uses that directory automatically
-- If multiple are found, you get a quick pick menu to select which project
+| Glob | Matches |
+| --- | --- |
+| `**/bsconfig.json` | A `bsconfig.json` at any depth |
+| `apps/**/manifest` | A `manifest` anywhere under `apps/` |
+| `*.config.js` | Config files at the root of the workspace only |
 
-**Common glob patterns:**
+Files under `node_modules` are always skipped.
 
-| Pattern | Matches |
-|---------|---------|
-| `**/bsconfig.json` | Any `bsconfig.json` file at any depth |
-| `apps/**/package.json` | `package.json` files under the `apps` directory |
-| `*.config.js` | Config files in the root directory only |
+## Other variables
+`command` also supports most of VS Code's standard [variables](https://code.visualstudio.com/docs/reference/variables-reference). They're resolved when the task runs.
 
-**Note**: Files in `node_modules` are automatically excluded.
+| Variable | Resolves to | Example |
+| --- | --- | --- |
+| `${workspaceFolder}` | The workspace folder | `/Users/me/project` |
+| `${workspaceFolderBasename}` | The workspace folder's name | `project` |
+| `${fileWorkspaceFolderBasename}` | The name of the workspace folder that contains the active file | `project` |
+| `${file}` | The active file | `/Users/me/project/source/main.brs` |
+| `${fileWorkspaceFolder}` | The workspace folder that contains the active file | `/Users/me/project` |
+| `${relativeFile}` | The active file, relative to the workspace folder | `source/main.brs` |
+| `${relativeFileDirname}` | The active file's folder, relative to the workspace folder | `source` |
+| `${fileBasename}` | The active file's name | `main.brs` |
+| `${fileBasenameNoExtension}` | The active file's name without its extension | `main` |
+| `${fileExtname}` | The active file's extension | `.brs` |
+| `${fileDirname}` | The active file's folder | `/Users/me/project/source` |
+| `${fileDirnameBasename}` | The name of the active file's folder | `source` |
+| `${lineNumber}` | The cursor's line in the active file (1-based) | `42` |
+| `${columnNumber}` | The cursor's column in the active file (1-based) | `15` |
+| `${selectedText}` | The selected text in the active file | `function main()` |
+| `${userHome}` | Your home folder | `/Users/me` |
+| `${cwd}` | VS Code's working folder | `/Users/me/project` |
+| `${execPath}` | The path to the VS Code executable | `/Applications/Visual Studio Code.app` |
+| `${pathSeparator}` or `${/}` | `/` on macOS and Linux, `\` on Windows | `/` |
 
-## Advanced Configuration
+The file and editor variables need an open file; the task fails with an error if there isn't one.
 
-### Environment Variables
+## Examples
 
-Add environment variables available to your command:
+### Showing compiler errors in the Problems panel
+A problem matcher reads errors and warnings from the command's output. This one matches `file(line,col): error message` lines:
 
-```json
+```json title=".vscode/tasks.json"
 {
     "type": "brightscript",
-    "label": "Build with Custom Env",
-    "command": "npx bsc",
-    "options": {
-        "env": {
-            "NODE_ENV": "production"
-        }
-    }
-}
-```
-
-### Custom Working Directory
-
-```json
-{
-    "type": "brightscript",
-    "label": "Build from Subdirectory",
-    "command": "npx bsc",
-    "options": {
-        "cwd": "${workspaceFolder}/apps/my-roku-app"
-    }
-}
-```
-
-## Problem Matchers
-
-Problem matchers parse command output to detect errors and warnings. Here's a basic example for BrighterScript compiler output:
-
-```json
-{
-    "type": "brightscript",
-    "label": "Compile",
+    "label": "build",
     "command": "npx bsc",
     "problemMatcher": {
         "owner": "brightscript",
@@ -121,115 +105,46 @@ Problem matchers parse command output to detect errors and warnings. Here's a ba
 }
 ```
 
-## Background Tasks
-
-Background tasks are useful for file watchers or development servers:
-
-```json
+### Running a watcher
+```json title=".vscode/tasks.json"
 {
     "type": "brightscript",
-    "label": "Watch",
+    "label": "watch",
     "command": "npx bsc --watch",
     "isBackground": true
 }
 ```
 
-## Pre-Launch Tasks
-
-Use tasks as pre-launch actions to build your project before debugging:
-
-```json
+### Setting environment variables
+```json title=".vscode/tasks.json"
 {
     "type": "brightscript",
-    "name": "Launch on Roku",
-    "request": "launch",
-    "host": "${promptForHost}",
-    "password": "${promptForPassword}",
-    "preLaunchTask": "Build Project"
-}
-```
-
-## Complete Example
-
-Here's a basic `tasks.json` for a monorepo workflow:
-
-```json
-{
-    "version": "2.0.0",
-    "tasks": [
-        {
-            "type": "brightscript",
-            "label": "Build Selected Project",
-            "command": "cd ${folderForFile: **/bsconfig.json} && npx bsc",
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
-        },
-        {
-            "type": "brightscript",
-            "label": "Watch Selected Project",
-            "command": "cd ${folderForFile: **/bsconfig.json} && npx bsc --watch",
-            "isBackground": true
+    "label": "build for production",
+    "command": "cd ${workspaceFolder}/apps/my-roku-app && npm run build",
+    "options": {
+        "env": {
+            "NODE_ENV": "production"
         }
-    ]
+    }
 }
 ```
+
+## Building before you debug
+Set `preLaunchTask` in your launch configuration to the `label` of a task, and VS Code runs it before every debug session. The session only starts if the task succeeds.
+
+```jsonc title=".vscode/launch.json"
+{
+    "type": "brightscript",
+    "request": "launch",
+    "name": "BrightScript Debug: Launch",
+    "rootDir": "${workspaceFolder}/dist",
+    "preLaunchTask": "build"
+}
+```
+
+See [Advanced Project Setup](debugging/advanced-project-setup.md) for how to debug the build output while setting breakpoints in your source files.
 
 ## Troubleshooting
-
-**Task not found:**
-- Ensure `type` is set to `"brightscript"`
-- Verify `tasks.json` has valid JSON syntax
-
-**Variable not resolving:**
-- Check that files matching the glob pattern exist
-- Remember that `node_modules` is excluded
-
-**Command not executing:**
-- Check the terminal output for errors
-- Verify the command works in a regular terminal
-- Ensure required programs are in your PATH
-
-## Best Practices
-
-- Use descriptive task labels
-- Add problem matchers for instant error feedback
-- Set default build and test tasks for keyboard shortcuts
-- Use the `${folderForFile}` variable for monorepo flexibility
-
-## See Also
-
-- [VS Code Tasks Documentation](https://code.visualstudio.com/docs/editor/tasks)
-- [Variable Substitutions](./variable-substitutions.md)
-
-## Supported Variables
-
-| Variable | Description | Example Value |
-|----------|-------------|---------------|
-| **Workspace Variables** | | |
-| `${workspaceFolder}` | Path of the workspace folder | `/Users/user/project` |
-| `${workspaceFolderBasename}` | Name of the workspace folder | `project` |
-| `${fileWorkspaceFolderBasename}` | Name of workspace folder containing active file | `my-app` |
-| **File Variables** (require an active file) | | |
-| `${file}` | Full path of the currently opened file | `/Users/user/project/src/main.brs` |
-| `${fileWorkspaceFolder}` | Workspace folder of the currently opened file | `/Users/user/project` |
-| `${relativeFile}` | Current file relative to workspace folder | `src/main.brs` |
-| `${relativeFileDirname}` | Current file's directory relative to workspace | `src` |
-| `${fileBasename}` | Current file's basename | `main.brs` |
-| `${fileBasenameNoExtension}` | Current file's basename without extension | `main` |
-| `${fileExtname}` | Current file's extension | `.brs` |
-| `${fileDirname}` | Current file's directory path | `/Users/user/project/src` |
-| `${fileDirnameBasename}` | Current file's directory name | `src` |
-| **Editor Variables** (require an active editor) | | |
-| `${lineNumber}` | Current line number in active file (1-based) | `42` |
-| `${columnNumber}` | Current column number in active file (1-based) | `15` |
-| `${selectedText}` | Currently selected text in active file | `function main()` |
-| **System Variables** | | |
-| `${userHome}` | User's home directory | `/Users/user` |
-| `${cwd}` | Current working directory of VS Code | `/Users/user/project` |
-| `${execPath}` | Path to VS Code executable | `/Applications/VSCode.app` |
-| `${pathSeparator}` | OS-specific path separator | `/` (macOS/Linux) or `\` (Windows) |
-| `${/}` | Shorthand for `${pathSeparator}` | `/` or `\` |
-| **Custom Variables** | | |
-| `${folderForFile: <glob>}` | Directory containing file(s) matching glob pattern | `/Users/user/project/apps/app1` |
+- **The task doesn't show up in the task picker:** check that `type` is `"brightscript"` and that `tasks.json` is valid JSON.
+- **`${folderForFile}` doesn't resolve:** check that a file matching the glob exists, and that it isn't under `node_modules`.
+- **The command fails:** run the same command in a terminal to see the full error, and make sure the programs it uses are on your `PATH`.

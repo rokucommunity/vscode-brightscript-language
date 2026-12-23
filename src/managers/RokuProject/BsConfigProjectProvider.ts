@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { util as bsUtil } from 'brighterscript';
 import { util } from '../../util';
-import { getDestPath } from 'roku-deploy';
+import { rokuDeploy } from 'roku-deploy';
 import type { FileEntry } from 'roku-deploy';
 import type { TaskConfig } from '../../BrightScriptTaskProvider';
 import type { DiscoveredRokuProject, ProjectBuildResult, ProjectConfigProvider } from './RokuProjectManager';
@@ -69,7 +69,7 @@ export class BsConfigProjectProvider implements ProjectConfigProvider {
             // (TypeScript types the return as string, but the implementation returns undefined for no match).
             // Drive letters must be normalized on both sides — getDestPath does a case-sensitive
             // match and vscode lowercases the drive letter in fsPath
-            if (getDestPath(filePath, entry.files, bsUtil.driveLetterToLower(entry.rootDir))) {
+            if (rokuDeploy.getDestPath(filePath, entry.files, bsUtil.driveLetterToLower(entry.rootDir))) {
                 matches.push(entry.configUri);
             }
         }
