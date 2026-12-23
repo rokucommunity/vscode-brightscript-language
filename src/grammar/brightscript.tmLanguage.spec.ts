@@ -3110,6 +3110,22 @@ describe('brightscript.tmlanguage.json', () => {
         `);
     });
 
+    it('colors `in` as a keyword only in for each loops, since it is a valid identifier elsewhere', async () => {
+        await testGrammar(`
+             for each item in (list)
+            '                  ^^^^ entity.name.variable.local.brs
+            '              ^^ keyword.control.brs - entity.name.function.brs
+            '         ^^^^ entity.name.variable.local.brs
+            '^^^^^^^^ keyword.control.brs
+             end for
+             in = function(a)
+            '^^ entity.name.variable.local.brs - keyword.control.brs
+             end function
+             z = in(1)
+            '    ^^ entity.name.function.brs - keyword.control.brs
+        `);
+    });
+
     it('colors object methods named like keywords as function calls', async () => {
         await testGrammar(`
              node.print()

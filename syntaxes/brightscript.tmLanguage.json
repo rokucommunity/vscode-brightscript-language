@@ -26,6 +26,9 @@
                     "include": "#if_with_paren"
                 },
                 {
+                    "include": "#for_each"
+                },
+                {
                     "include": "#component_statement"
                 },
                 {
@@ -877,7 +880,7 @@
                 }
             },
             "comment": "Keywords like `print(`, `return(` and `while(` are not function calls, and `function(`/`sub(` start inline functions, unless they are members of an object (i.e. `node.print()`)",
-            "match": "(?i:\\b(?!(?<!\\.)(?:function|sub|return|print|while|elseif|else|then|to|step|in|and|or|not|mod|goto|throw|each|exit|end)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
+            "match": "(?i:\\b(?!(?<!\\.)(?:function|sub|return|print|while|elseif|else|then|to|step|and|or|not|mod|goto|throw|each|exit|end)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
         },
         "function_declaration": {
             "captures": {
@@ -1145,12 +1148,27 @@
             },
             "match": "(?i:[^\\.\\w\\\"](then|stop|run|end|each|next|throw)(?!(\\s*:)|[\\d\\w_]))"
         },
+        "for_each": {
+            "comment": "`for each item in list`. `in` is only a keyword here; elsewhere it is a valid variable or function name",
+            "match": "(?i)(?<![\\w.])(for[ \\t]+each)[ \\t]+([a-z_][a-z0-9_]*[$%!#&]?)[ \\t]+(in)\\b",
+            "captures": {
+                "1": {
+                    "name": "keyword.control.brs"
+                },
+                "2": {
+                    "name": "entity.name.variable.local.brs"
+                },
+                "3": {
+                    "name": "keyword.control.brs"
+                }
+            }
+        },
         "loop_keywords": {
             "match": "(?i:(?<!\\.)(continue\\s+(for|while)\\b))",
             "name": "keyword.control.loop.brs"
         },
         "program_statements": {
-            "match": "(?i:(?<!\\.)(if|else\\s*if|else|print|library|while|for\\s+each|for|end\\s*for|exit\\s+for|end\\s*while|exit\\s*while|end\\s*if|to|step|in|goto|rem|as)\\b)",
+            "match": "(?i:(?<!\\.)(if|else\\s*if|else|print|library|while|for\\s+each|for|end\\s*for|exit\\s+for|end\\s*while|exit\\s*while|end\\s*if|to|step|goto|rem|as)\\b)",
             "name": "keyword.control.brs"
         },
         "try_catch": {
