@@ -10,6 +10,7 @@ import type { RceManager } from '../managers/RceManager';
 import type { RceStateDevice } from './RceManagementViewContract';
 import type { RceFinder } from '../deviceDiscovery/RceFinder';
 import { createLogger } from '../logging';
+import { util } from '../util';
 
 const logger = createLogger('RceManagementViewProvider');
 
@@ -29,7 +30,7 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
             //list must be refetched
             this.cachedMaxProjectRuntimeSeconds = undefined;
             this.cachedFirmwareVersions = undefined;
-            void this.pushState();
+            void this.pushAccountStateThenFullState();
         });
 
         //the finder already polls (continuously while started, and one-shot via scan()) and emits the
@@ -512,6 +513,7 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
      * field (rather than a method) so the exact same reference can be removed in dispose().
      */
     private handleFinderDevices = (devices: RceDevice[]) => {
+        this.lastFinderScanFailed = false;
         this.postRefreshingChanged(false);
         void this.pushState(devices);
         this.stopTransitionWatchIfSettled(devices);
@@ -523,10 +525,17 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
      * of handleFinderDevices/handleFinderScanError clears what handleFinderScanStarted set.
      */
     private handleFinderScanStarted = () => {
-        this.postRefreshingChanged(true);
+        //while the api is failing, the finder's background retries stay quiet: showing each one would
+        //keep the refresh button spinning forever. A manual refresh has its own indicator
+        if (!this.lastFinderScanFailed) {
+            this.postRefreshingChanged(true);
+        }
     };
 
+    private lastFinderScanFailed = false;
+
     private handleFinderScanError = () => {
+        this.lastFinderScanFailed = true;
         this.postRefreshingChanged(false);
     };
 
@@ -544,7 +553,19 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
     }
 
     protected onViewReady() {
-        void this.pushState();
+        void this.pushAccountStateThenFullState();
+    }
+
+    /**
+     * Gives a freshly shown webview its account controls right away (the stored accounts need no
+     * network), flagged so it shows devices as loading, then follows with the full state once the
+     * management api answers
+     */
+    private async pushAccountStateThenFullState() {
+        const accountState = await this.buildAccountState();
+        accountState.devicesLoading = accountState.hasToken;
+        this.postOrQueueMessage(this.createEventMessage(ViewProviderEvent.onRceStateChanged, accountState));
+        await this.pushState();
     }
 
     /**
@@ -590,34 +611,73 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
      * it is reused as-is rather than fetching again; otherwise devices are fetched fresh here.
      */
     private async buildStatePayload(devices?: RceDevice[]): Promise<RceManagementViewState> {
+        const state = await this.buildAccountState();
+
+        const managementClient = await this.rceManager.getClient();
+        if (!managementClient) {
+            return state;
+        }
+
+        //the api calls are bounded as a group so a stalled network can never hold the panel on its
+        //loading spinner: the account controls must always render so a bad token can be replaced
+        try {
+            const apiState = await this.withApiTimeout(this.fetchApiState(managementClient, devices));
+            state.maxProjectRuntimeSeconds = apiState.maxProjectRuntimeSeconds;
+            state.firmwareVersions = apiState.firmwareVersions;
+            state.error = apiState.error;
+            state.devices = apiState.devices?.map((device) => this.projectDeviceForWebview(device));
+        } catch (error) {
+            state.error = (error as Error).message;
+        }
+        return state;
+    }
+
+    /**
+     * How long the panel waits on the management api before showing an error instead of a spinner
+     */
+    private static readonly apiTimeoutMs = 20_000;
+
+    private withApiTimeout<T>(promise: Promise<T>): Promise<T> {
+        return util.withTimeout(
+            promise,
+            RceManagementViewProvider.apiTimeoutMs,
+            `Could not reach the Cloud Emulator API (no response after ${RceManagementViewProvider.apiTimeoutMs / 1000} seconds). Check your network or proxy settings, then refresh.`
+        );
+    }
+
+    /**
+     * The part of the state that needs no network (stored accounts only), so the webview can render
+     * its account controls before the management api answers
+     */
+    private async buildAccountState(): Promise<RceManagementViewState> {
         const accounts = await this.rceManager.getAccounts();
         const activeAccount = await this.rceManager.getActiveAccount();
         const hasToken = await this.rceManager.hasToken();
-
-        let deviceList = devices;
-        const state: RceManagementViewState = {
+        return {
             accounts: accounts.map((account) => account.name),
             activeAccountName: activeAccount?.name,
             hasToken: hasToken,
             devices: undefined
         };
+    }
 
-        const managementClient = await this.rceManager.getClient();
-        if (managementClient) {
-            state.maxProjectRuntimeSeconds = await this.getMaxProjectRuntimeSeconds(managementClient);
-            state.firmwareVersions = await this.getFirmwareVersions(managementClient);
-            if (deviceList === undefined) {
-                try {
-                    deviceList = await managementClient.listDevices();
-                } catch (error) {
-                    state.error = (error as Error).message;
-                }
-            }
-        }
-
-        state.devices = deviceList?.map((device) => this.projectDeviceForWebview(device));
-
-        return state;
+    private async fetchApiState(managementClient: RceManagementClient, devices: RceDevice[] | undefined) {
+        const [maxProjectRuntimeSeconds, firmwareVersions, deviceResult] = await Promise.all([
+            this.getMaxProjectRuntimeSeconds(managementClient),
+            this.getFirmwareVersions(managementClient),
+            devices !== undefined
+                ? Promise.resolve({ devices: devices, error: undefined as string | undefined })
+                : Promise.resolve().then(() => managementClient.listDevices()).then(
+                    (fetchedDevices) => ({ devices: fetchedDevices, error: undefined as string | undefined }),
+                    (error) => ({ devices: undefined as RceDevice[] | undefined, error: describeStateApiError(error) })
+                )
+        ]);
+        return {
+            maxProjectRuntimeSeconds: maxProjectRuntimeSeconds,
+            firmwareVersions: firmwareVersions,
+            devices: deviceResult.devices,
+            error: deviceResult.error
+        };
     }
 
     //the webview gets only the fields it renders; RceDevice's runningDevice otherwise carries the
@@ -698,10 +758,10 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
             if (!managementClient) {
                 throw new Error('No active Cloud Emulator account is configured');
             }
-            const [snapshots, runs] = await Promise.all([
+            const [snapshots, runs] = await this.withApiTimeout(Promise.all([
                 managementClient.listSnapshots({ deviceId: deviceId }),
                 managementClient.getDeviceRuns({ deviceId: deviceId })
-            ]);
+            ]));
             details.snapshots = snapshots;
             details.runs = runs;
         } catch (error) {
@@ -710,6 +770,26 @@ export class RceManagementViewProvider extends BaseWebviewViewProvider {
 
         return details;
     }
+}
+
+/**
+ * Turns a failed device-list fetch into a message that tells the user what to do next. Token
+ * problems point at the account controls, which stay usable while the error is shown.
+ */
+function describeStateApiError(error: unknown): string {
+    if (isRceManagementApiError(error)) {
+        const { statusCode, apiCode } = error.details;
+        if (apiCode === 'trial_exhausted' || apiCode === 'trial_exhausted_impersonation') {
+            return 'This account\'s Cloud Emulator free trial has been used up. Upgrade to a paid plan, or remove this account (trash icon above) and add a token from a different account.';
+        }
+        if (statusCode === 401) {
+            return 'The Cloud Emulator API rejected this account\'s token (it may be expired or revoked). Remove the account (trash icon above) and add it again with a new token.';
+        }
+        if (statusCode === 403) {
+            return `This account's token is not allowed to manage Cloud Emulator devices (${error.message}). Check the account's plan, or remove it (trash icon above) and add a different token.`;
+        }
+    }
+    return (error as Error)?.message ?? String(error);
 }
 
 /** Compact runtime label such as `15m`, `1h` or `1h 30m` (matches the panel's runtime picker) */
@@ -733,6 +813,11 @@ interface RceManagementViewState {
     /** The firmware versions available for starting devices; undefined when no account is active or the fetch failed */
     firmwareVersions?: FirmwareVersion[];
     error?: string;
+    /**
+     * Set on the account-only state sent before the management api has answered: the api-backed
+     * fields are not known yet (rather than empty), and a full state follows
+     */
+    devicesLoading?: boolean;
 }
 
 interface RceDeviceDetailsPayload {

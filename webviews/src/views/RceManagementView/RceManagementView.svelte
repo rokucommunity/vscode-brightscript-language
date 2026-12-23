@@ -20,6 +20,9 @@
     let hasToken = false;
     let devices: RceStateDevice[] | undefined = undefined;
     let stateError: string | undefined = undefined;
+    let loadError: string | undefined = undefined;
+    //true while the account controls are showing but the api-backed device list has not arrived yet
+    let devicesLoading = false;
 
     let showCreateDeviceForm = false;
     let creatingDevice = false;
@@ -97,14 +100,29 @@
     });
 
     function applyState(state) {
+        const accountChanged = state.activeAccountName !== activeAccountName;
         accounts = state.accounts ?? [];
         activeAccountName = state.activeAccountName;
         hasToken = state.hasToken;
+        loading = false;
+        //the account-only state sent before the api answers: render the account controls now.
+        //Device data already shown stays in place until the full state arrives, unless it belongs
+        //to a different account
+        if (state.devicesLoading) {
+            if (accountChanged) {
+                devices = undefined;
+                stateError = undefined;
+                maxProjectRuntimeSeconds = undefined;
+                firmwareVersions = undefined;
+            }
+            devicesLoading = devices === undefined;
+            return;
+        }
+        devicesLoading = false;
         devices = state.devices;
         maxProjectRuntimeSeconds = state.maxProjectRuntimeSeconds;
         firmwareVersions = state.firmwareVersions;
         stateError = state.error;
-        loading = false;
         ensureRowSnapshotDetails(devices);
     }
 
@@ -159,6 +177,12 @@
         try {
             const state = await intermediary.sendCommand(ViewProviderCommand.getRceState);
             applyState(state);
+            loadError = undefined;
+        } catch (error) {
+            //without this the panel spins forever on a failed state request
+            console.error('Failed to load Cloud Emulator state', error);
+            loadError = `Failed to load Cloud Emulator state: ${error?.message ?? error}`;
+            loading = false;
         } finally {
             refreshingState = false;
         }
@@ -1014,6 +1038,9 @@
 {:else}
     <div id="container">
         <div class="experimentalBanner"><span class="closedBetaBadge">Closed Beta</span>The Roku Cloud Emulator integration is an experimental feature and may change or break as Roku evolves the service.</div>
+        {#if loadError}
+            <div class="errorBanner">{loadError}</div>
+        {/if}
         {#if accounts.length === 0 && !hasToken}
             <div class="getting-started">
                 <p>No Cloud Emulator accounts are configured yet.</p>
@@ -1050,9 +1077,9 @@
             <div id="devicesHeader">
                 <span class="sectionTitle">Devices</span>
                 <vscode-toolbar-button
-                    icon={refreshingState || finderRefreshing ? 'loading' : 'refresh'}
+                    icon={refreshingState || finderRefreshing || devicesLoading ? 'loading' : 'refresh'}
                     title="Refresh"
-                    class:spinning={refreshingState || finderRefreshing}
+                    class:spinning={refreshingState || finderRefreshing || devicesLoading}
                     on:click={loadState}></vscode-toolbar-button>
                 <vscode-button secondary={showCreateDeviceForm} on:click={toggleCreateDeviceForm}>
                     {showCreateDeviceForm ? 'Cancel' : 'New Device'}
@@ -1074,7 +1101,11 @@
                 </div>
             {/if}
 
-            {#if devices === undefined || devices.length === 0}
+            {#if devices === undefined && devicesLoading}
+                <p class="empty-state">Loading devices…</p>
+            {:else if devices === undefined}
+                <!-- the device list could not be fetched; the error banner above says why -->
+            {:else if devices.length === 0}
                 <p class="empty-state">This account has no devices yet.</p>
             {:else}
                 {#each devices as device (device.id)}

@@ -1,5 +1,6 @@
 import { expect } from 'chai';
 import { createSandbox } from 'sinon';
+import { RceManagementApiError } from 'roku-deploy';
 import type { RceManagementClient } from 'roku-deploy';
 import { vscode } from '../mockVscode.spec';
 import { RceDeviceNotRunningError, RceManager } from './RceManager';
@@ -161,6 +162,51 @@ describe('RceManager', () => {
             error = e as Error;
         }
         expect(error?.message).to.equal('unauthorized');
+    });
+
+    describe('validateTokenWithTimeout', () => {
+        const notCancelled = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) } as any;
+
+        it('reports a valid token with its user', async () => {
+            const result = await manager['validateTokenWithTimeout']('token-good', notCancelled);
+            expect(result).to.include({ outcome: 'valid' });
+        });
+
+        it('reports an api error response as rejected', async () => {
+            manager.userInfoError = new RceManagementApiError('RCE management GET /user/me failed (status 401)', { method: 'GET', path: '/user/me', statusCode: 401 });
+            const result = await manager['validateTokenWithTimeout']('token-bad', notCancelled);
+            expect(result.outcome).to.equal('rejected');
+        });
+
+        it('reports a network failure as unreachable rather than rejected', async () => {
+            manager.userInfoError = new Error('getaddrinfo ENOTFOUND api.rce.roku.com');
+            const result = await manager['validateTokenWithTimeout']('token-good', notCancelled);
+            expect(result).to.eql({ outcome: 'unreachable', message: 'getaddrinfo ENOTFOUND api.rce.roku.com' });
+        });
+
+        it('gives up as unreachable when the api never answers', async () => {
+            sinon.stub(manager, 'validateToken').returns(new Promise<never>(() => { }));
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const pending = manager['validateTokenWithTimeout']('token-good', notCancelled);
+            clock.tick(RceManager['tokenValidationTimeoutMs']);
+            const result = await pending;
+            expect(result.outcome).to.equal('unreachable');
+        });
+
+        it('stops waiting as soon as the user cancels', async () => {
+            sinon.stub(manager, 'validateToken').returns(new Promise<never>(() => { }));
+            let cancel: () => void;
+            const cancellationToken = {
+                isCancellationRequested: false,
+                onCancellationRequested: (listener: () => void) => {
+                    cancel = listener;
+                    return { dispose: () => { } };
+                }
+            } as any;
+            const pending = manager['validateTokenWithTimeout']('token-good', cancellationToken);
+            cancel();
+            expect(await pending).to.eql({ outcome: 'cancelled' });
+        });
     });
 
     it('derives the default account name from the authenticated user and their org', () => {

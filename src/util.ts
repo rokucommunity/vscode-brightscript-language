@@ -290,6 +290,24 @@ class Util {
     /**
      * Get a promise that resolves after the given number of milliseconds.
      */
+    /**
+     * Settles with the promise, or rejects with `message` if it hasn't settled within `milliseconds`.
+     * The underlying work is not cancelled; its late result is ignored.
+     */
+    public async withTimeout<T>(promise: Promise<T>, milliseconds: number, message: string): Promise<T> {
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                promise,
+                new Promise<never>((resolve, reject) => {
+                    timeoutId = setTimeout(() => reject(new Error(message)), milliseconds);
+                })
+            ]);
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
     public sleep(milliseconds: number) {
         let handle: NodeJS.Timeout;
         const promise = new Promise((resolve) => {

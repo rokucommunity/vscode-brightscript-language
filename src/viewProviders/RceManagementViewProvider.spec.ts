@@ -265,6 +265,75 @@ describe('RceManagementViewProvider', () => {
             expect(responseMessage.response.maxProjectRuntimeSeconds).to.be.undefined;
             expect(responseMessage.response.devices).to.eql([]);
         });
+
+        it('returns the account state with an error instead of hanging when the api never answers', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            const neverSettles = new Promise<never>(() => { });
+            rceManager.fakeManagementClient.getUserInfo.returns(neverSettles);
+            rceManager.fakeManagementClient.listFirmwareVersions.returns(neverSettles);
+            rceManager.fakeManagementClient.listDevices.returns(neverSettles);
+            createProvider();
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+            const message = { command: ViewProviderCommand.getRceState, context: {} };
+            const handled = provider['messageCommandCallbacks'][ViewProviderCommand.getRceState](message);
+            //let the handler reach the timeout race before advancing the clock
+            await flushMicrotasks();
+            clock.tick(RceManagementViewProvider['apiTimeoutMs']);
+            await handled;
+
+            const responseMessage = findResponseMessage(ViewProviderCommand.getRceState);
+            expect(responseMessage.response.accounts).to.eql(['work']);
+            expect(responseMessage.response.devices).to.be.undefined;
+            expect(responseMessage.response.error).to.contain('Could not reach the Cloud Emulator API');
+        });
+
+        it('tells the user to replace the token when the api rejects it', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.rejects(new RceManagementApiError('RCE management GET /devices failed (status 401)', {
+                method: 'GET',
+                path: '/devices',
+                statusCode: 401
+            }));
+            createProvider();
+
+            const message = { command: ViewProviderCommand.getRceState, context: {} };
+            await provider['messageCommandCallbacks'][ViewProviderCommand.getRceState](message);
+
+            const responseMessage = findResponseMessage(ViewProviderCommand.getRceState);
+            expect(responseMessage.response.accounts).to.eql(['work']);
+            expect(responseMessage.response.error).to.contain('rejected this account\'s token');
+        });
+    });
+
+    describe('onViewReady', () => {
+        it('pushes the account state right away, before the api has answered', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.returns(new Promise<never>(() => { }));
+            createProvider();
+
+            provider['onViewReady']();
+            await flushMicrotasks();
+
+            const [accountState] = findEventMessages(ViewProviderEvent.onRceStateChanged);
+            expect(accountState.context).to.include({ activeAccountName: 'work', hasToken: true, devicesLoading: true });
+            expect(accountState.context.devices).to.be.undefined;
+        });
+
+        it('does not flag devices as loading when no account is configured', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            createProvider();
+
+            provider['onViewReady']();
+            await flushMicrotasks();
+
+            const [accountState] = findEventMessages(ViewProviderEvent.onRceStateChanged);
+            expect(accountState.context.hasToken).to.be.false;
+            expect(accountState.context.devicesLoading).to.be.false;
+        });
     });
 
     describe('startRceDevice', () => {
@@ -590,6 +659,24 @@ describe('RceManagementViewProvider', () => {
             const responseMessage = findResponseMessage(ViewProviderCommand.getRceDeviceDetails);
             expect(responseMessage.response.snapshots).to.have.length(1);
             expect(responseMessage.response.runs).to.have.length(1);
+        });
+
+        it('returns an error instead of hanging when the api never answers', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            const neverSettles = new Promise<never>(() => { });
+            rceManager.fakeManagementClient.listSnapshots.returns(neverSettles);
+            rceManager.fakeManagementClient.getDeviceRuns.returns(neverSettles);
+            createProvider();
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+            const message = { command: ViewProviderCommand.getRceDeviceDetails, context: { deviceId: 5 } };
+            const handled = provider['messageCommandCallbacks'][ViewProviderCommand.getRceDeviceDetails](message);
+            await flushMicrotasks();
+            clock.tick(RceManagementViewProvider['apiTimeoutMs']);
+            await handled;
+
+            expect(findResponseMessage(ViewProviderCommand.getRceDeviceDetails).response.error).to.contain('Could not reach the Cloud Emulator API');
         });
     });
 
@@ -1170,6 +1257,22 @@ describe('RceManagementViewProvider', () => {
             rceFinder.emit('error', new Error('boom'));
 
             expect(findEventMessages(ViewProviderEvent.onRceRefreshingChanged).map((message) => message.context.refreshing)).to.eql([true, false]);
+        });
+
+        it('does not show background retries as refreshing until a scan succeeds again', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            createProvider();
+            const refreshingStates = () => findEventMessages(ViewProviderEvent.onRceRefreshingChanged).map((message) => message.context.refreshing);
+
+            rceFinder.emit('scanStarted');
+            rceFinder.emit('error', new Error('no response after 20 seconds'));
+            rceFinder.emit('scanStarted');
+            expect(refreshingStates()).to.eql([true, false]);
+
+            rceFinder.emit('devices', []);
+            await flushMicrotasks();
+            rceFinder.emit('scanStarted');
+            expect(refreshingStates()).to.eql([true, false, false, true]);
         });
     });
 

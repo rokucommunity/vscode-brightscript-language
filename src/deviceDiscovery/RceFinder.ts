@@ -1,6 +1,7 @@
 import { EventEmitter } from 'eventemitter3';
 import type { DeviceConfig, RceDevice } from 'roku-deploy';
 import type { RceManager } from '../managers/RceManager';
+import { util } from '../util';
 
 /**
  * Discovers Roku Cloud Emulator (RCE) devices by polling the RCE management api.
@@ -37,6 +38,12 @@ export class RceFinder extends EventEmitter {
     private cachedToken: string | undefined;
 
     public static readonly POLL_INTERVAL_MS = 15_000;
+
+    /**
+     * How long a poll waits for the device list before failing. Without a limit, one request that
+     * never settles would leave `activeScan` set forever and silently end all further polling.
+     */
+    public static readonly POLL_TIMEOUT_MS = 20_000;
 
     public get running(): boolean {
         return this.pollTimer !== undefined;
@@ -98,7 +105,11 @@ export class RceFinder extends EventEmitter {
             //to show a spinner once it runs long); every emission here is followed by 'devices' or
             //'error' below, so a listener never sees a 'scanStarted' with nothing to end it
             this.emit('scanStarted');
-            const devices: RceDevice[] = await client.listDevices();
+            const devices: RceDevice[] = await util.withTimeout(
+                client.listDevices(),
+                RceFinder.POLL_TIMEOUT_MS,
+                `no response after ${RceFinder.POLL_TIMEOUT_MS / 1000} seconds`
+            );
             this.emit('devices', devices);
         } catch (e) {
             this.log(`RCE device poll failed: ${(e as Error).message}`);
