@@ -2933,47 +2933,6 @@ describe('brightscript.tmlanguage.json', () => {
             `);
         });
 
-        it('colors keywords followed by parens as keywords rather than function calls', async () => {
-            await testGrammar(`
-                 print("hello")
-                '      ^^^^^^^ string.quoted.double.brs
-                '^^^^^ keyword.control.brs
-                 return(1)
-                '       ^ constant.numeric.brs
-                '^^^^^^ keyword.control.flow.return.brs
-                 return (a + b)
-                '            ^ entity.name.variable.local.brs
-                '          ^ keyword.operator.brs
-                '        ^ entity.name.variable.local.brs
-                '^^^^^^ keyword.control.flow.return.brs
-                 while(x < 1)
-                '          ^ constant.numeric.brs
-                '        ^ keyword.operator.brs
-                '      ^ entity.name.variable.local.brs
-                '^^^^^ keyword.control.brs
-                 end while
-                '    ^^^^^ keyword.control.brs
-                '^^^ keyword.control.brs
-                 x = 5 mod(2)
-                '          ^ constant.numeric.brs
-                '      ^^^ keyword.operator.brs
-                '    ^ constant.numeric.brs
-                '  ^ keyword.operator.brs
-                '^ entity.name.variable.local.brs
-            `);
-        });
-
-        it('colors object methods named like keywords as function calls', async () => {
-            await testGrammar(`
-                 node.print()
-                '     ^^^^^ entity.name.function.brs
-                '^^^^ entity.name.variable.local.brs
-                 m.return()
-                '  ^^^^^^ entity.name.function.brs
-                '^ keyword.other.this.brs
-            `);
-        });
-
         it('colors function calls', async () => {
             await testGrammar(`
                  doSomething()

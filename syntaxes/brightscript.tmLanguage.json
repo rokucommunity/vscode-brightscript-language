@@ -876,8 +876,8 @@
                     "name": "entity.name.function.brs"
                 }
             },
-            "comment": "Keywords like `print(`, `return(` and `while(` are not function calls, unless they are members of an object (i.e. `node.print()`)",
-            "match": "(?i:\\b(?!(?<!\\.)(?:function|sub|return|print|while|elseif|else|then|to|step|in|and|or|not|mod|goto|throw|each|exit|end)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
+            "comment": "`function(` and `sub(` start inline functions, not calls, unless they are members of an object (i.e. `node.sub()`)",
+            "match": "(?i:\\b(?!(?<!\\.)(?:function|sub)\\b)([a-z_][a-z0-9_]*)[ \\t]*(?=\\())"
         },
         "function_declaration": {
             "captures": {
