@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import * as sinonImport from 'sinon';
 import { EventEmitter } from 'eventemitter3';
-import { rokuDeploy } from 'roku-deploy';
+import { rokuDeploy, RceManagementApiError } from 'roku-deploy';
 import type { RceDevice, RceManagementClient } from 'roku-deploy';
 import { vscode } from '../mockVscode.spec';
 import { RceManager } from '../managers/RceManager';
@@ -265,6 +265,75 @@ describe('RceManagementViewProvider', () => {
             expect(responseMessage.response.maxProjectRuntimeSeconds).to.be.undefined;
             expect(responseMessage.response.devices).to.eql([]);
         });
+
+        it('returns the account state with an error instead of hanging when the api never answers', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            const neverSettles = new Promise<never>(() => { });
+            rceManager.fakeManagementClient.getUserInfo.returns(neverSettles);
+            rceManager.fakeManagementClient.listFirmwareVersions.returns(neverSettles);
+            rceManager.fakeManagementClient.listDevices.returns(neverSettles);
+            createProvider();
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+            const message = { command: ViewProviderCommand.getRceState, context: {} };
+            const handled = provider['messageCommandCallbacks'][ViewProviderCommand.getRceState](message);
+            //let the handler reach the timeout race before advancing the clock
+            await flushMicrotasks();
+            clock.tick(RceManagementViewProvider['apiTimeoutMs']);
+            await handled;
+
+            const responseMessage = findResponseMessage(ViewProviderCommand.getRceState);
+            expect(responseMessage.response.accounts).to.eql(['work']);
+            expect(responseMessage.response.devices).to.be.undefined;
+            expect(responseMessage.response.error).to.contain('Could not reach the Cloud Emulator API');
+        });
+
+        it('tells the user to replace the token when the api rejects it', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.rejects(new RceManagementApiError('RCE management GET /devices failed (status 401)', {
+                method: 'GET',
+                path: '/devices',
+                statusCode: 401
+            }));
+            createProvider();
+
+            const message = { command: ViewProviderCommand.getRceState, context: {} };
+            await provider['messageCommandCallbacks'][ViewProviderCommand.getRceState](message);
+
+            const responseMessage = findResponseMessage(ViewProviderCommand.getRceState);
+            expect(responseMessage.response.accounts).to.eql(['work']);
+            expect(responseMessage.response.error).to.contain('rejected this account\'s token');
+        });
+    });
+
+    describe('onViewReady', () => {
+        it('pushes the account state right away, before the api has answered', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.returns(new Promise<never>(() => { }));
+            createProvider();
+
+            provider['onViewReady']();
+            await flushMicrotasks();
+
+            const [accountState] = findEventMessages(ViewProviderEvent.onRceStateChanged);
+            expect(accountState.context).to.include({ activeAccountName: 'work', hasToken: true, devicesLoading: true });
+            expect(accountState.context.devices).to.be.undefined;
+        });
+
+        it('does not flag devices as loading when no account is configured', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            createProvider();
+
+            provider['onViewReady']();
+            await flushMicrotasks();
+
+            const [accountState] = findEventMessages(ViewProviderEvent.onRceStateChanged);
+            expect(accountState.context.hasToken).to.be.false;
+            expect(accountState.context.devicesLoading).to.be.false;
+        });
     });
 
     describe('startRceDevice', () => {
@@ -375,6 +444,145 @@ describe('RceManagementViewProvider', () => {
             expect(startDeviceArgs[0].start.maxRuntime).to.equal(3600);
         });
 
+        describe('free-trial start failures', () => {
+            const startingDevice = { id: 5, name: 'my-device', deviceType: 'tv', lastSnapshotId: 10, snapshots: [10], firmwareVersionId: 'rce-fw:1', status: 'shutdown' };
+
+            //the same error roku-deploy's RceManagementClient rejects with for a non-2xx response
+            function createApiError(statusCode: number, apiCode: string | undefined) {
+                return new RceManagementApiError(`RCE management POST /devices/5/start failed (status ${statusCode}): server text`, {
+                    method: 'POST', path: '/devices/5/start', statusCode: statusCode, apiCode: apiCode
+                });
+            }
+
+            async function setUpRejectedStart(startError: Error, otherDevices: any[] = []) {
+                rceManager = new TestRceManager(vscode.context as any);
+                await rceManager.addAccount('work', 'token-work');
+                rceManager.fakeManagementClient.listDevices.resolves([startingDevice, ...otherDevices]);
+                rceManager.fakeManagementClient.listSnapshots.resolves([
+                    { id: 10, createdAt: '2026-01-01', firmwareVersionId: 'rce-fw:1' }
+                ]);
+                rceManager.fakeManagementClient.startDevice.rejects(startError);
+                createProvider();
+            }
+
+            async function startAndCaptureError(maxRuntimeSeconds = 3600): Promise<Error> {
+                try {
+                    await provider['startDeviceCore']({
+                        managementClient: rceManager.fakeManagementClient as unknown as RceManagementClient,
+                        device: startingDevice as any,
+                        snapshotId: 10,
+                        firmwareVersionId: 'rce-fw:1',
+                        maxRuntimeSeconds: maxRuntimeSeconds
+                    });
+                } catch (error) {
+                    return error as Error;
+                }
+                throw new Error('expected startDeviceCore to reject');
+            }
+
+            it('maps trial_exhausted to a friendly message', async () => {
+                await setUpRejectedStart(createApiError(402, 'trial_exhausted'));
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('Your Cloud Emulator free trial has been used up. A paid plan is required to start devices.');
+            });
+
+            it('maps trial_exhausted_impersonation to an organisation message', async () => {
+                await setUpRejectedStart(createApiError(402, 'trial_exhausted_impersonation'));
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('This organisation\'s Cloud Emulator free trial has been used up. A paid plan is required to start devices.');
+            });
+
+            it('names the running device for trial_device_run_limit', async () => {
+                await setUpRejectedStart(createApiError(429, 'trial_device_run_limit'), [
+                    { id: 6, name: 'busy-device', deviceType: 'tv', status: 'running' }
+                ]);
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('Free-trial accounts can run one device at a time. Stop \'busy-device\' first.');
+            });
+
+            it('names a device that is still starting up for trial_device_run_limit', async () => {
+                await setUpRejectedStart(createApiError(429, 'trial_device_run_limit'), [
+                    { id: 7, name: 'idle-device', deviceType: 'tv', status: 'shutdown' },
+                    { id: 6, name: 'starting-device', deviceType: 'tv', status: 'pending' }
+                ]);
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('Free-trial accounts can run one device at a time. Stop \'starting-device\' first.');
+            });
+
+            it('falls back to a generic stop message when no running device is found', async () => {
+                await setUpRejectedStart(createApiError(429, 'trial_device_run_limit'));
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('Free-trial accounts can run one device at a time. Stop the running device first.');
+            });
+
+            it('falls back to a generic stop message when the device list cannot be fetched', async () => {
+                await setUpRejectedStart(createApiError(429, 'trial_device_run_limit'));
+                rceManager.fakeManagementClient.listDevices.rejects(new Error('offline'));
+                const thrown = await startAndCaptureError();
+                expect(thrown.message).to.equal('Free-trial accounts can run one device at a time. Stop the running device first.');
+            });
+
+            it('maps trial_max_runtime_exceeded to a message naming the requested runtime', async () => {
+                await setUpRejectedStart(createApiError(400, 'trial_max_runtime_exceeded'));
+                const thrown = await startAndCaptureError(5400);
+                expect(thrown.message).to.equal('The requested runtime (1h 30m) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.');
+            });
+
+            it('formats a sub-hour runtime in minutes', async () => {
+                await setUpRejectedStart(createApiError(400, 'trial_max_runtime_exceeded'));
+                const thrown = await startAndCaptureError(1800);
+                expect(thrown.message).to.contain('(30m)');
+            });
+
+            it('does not query devices for codes other than trial_device_run_limit', async () => {
+                await setUpRejectedStart(createApiError(402, 'trial_exhausted'));
+                rceManager.fakeManagementClient.listDevices.resetHistory();
+                await startAndCaptureError();
+                expect(rceManager.fakeManagementClient.listDevices.called).to.be.false;
+            });
+
+            it('does not map a 400 firmware error that has no trial code', async () => {
+                const apiError = createApiError(400, 'firmware_not_found');
+                await setUpRejectedStart(apiError);
+                expect(await startAndCaptureError()).to.equal(apiError);
+            });
+
+            it('rethrows an error that only looks like an api error unchanged', async () => {
+                //only real RceManagementApiError instances are mapped, not anything carrying a matching details bag
+                const lookalike = Object.assign(new Error('lookalike'), { details: { statusCode: 402, apiCode: 'trial_exhausted' } });
+                await setUpRejectedStart(lookalike);
+                expect(await startAndCaptureError()).to.equal(lookalike);
+            });
+
+            it('rethrows an unmapped api error unchanged', async () => {
+                const apiError = createApiError(409, 'device_busy');
+                await setUpRejectedStart(apiError);
+                expect(await startAndCaptureError()).to.equal(apiError);
+            });
+
+            it('rethrows an api error without an api code unchanged', async () => {
+                const apiError = createApiError(503, undefined);
+                await setUpRejectedStart(apiError);
+                expect(await startAndCaptureError()).to.equal(apiError);
+            });
+
+            it('rethrows a plain error unchanged', async () => {
+                const plainError = new Error('socket hang up');
+                await setUpRejectedStart(plainError);
+                expect(await startAndCaptureError()).to.equal(plainError);
+            });
+
+            it('carries the friendly message in the panel start response', async () => {
+                await setUpRejectedStart(createApiError(402, 'trial_exhausted'));
+
+                const message = { command: ViewProviderCommand.startRceDevice, context: { deviceId: 5, snapshotId: 10 } };
+                await provider['messageCommandCallbacks'][ViewProviderCommand.startRceDevice](message);
+
+                const responseMessage = findResponseMessage(ViewProviderCommand.startRceDevice);
+                expect(responseMessage.error.message).to.equal('Your Cloud Emulator free trial has been used up. A paid plan is required to start devices.');
+            });
+        });
+
         it('does not call startDevice when a replaces-live-snapshot confirmation is declined', async () => {
             rceManager = new TestRceManager(vscode.context as any);
             await rceManager.addAccount('work', 'token-work');
@@ -451,6 +659,24 @@ describe('RceManagementViewProvider', () => {
             const responseMessage = findResponseMessage(ViewProviderCommand.getRceDeviceDetails);
             expect(responseMessage.response.snapshots).to.have.length(1);
             expect(responseMessage.response.runs).to.have.length(1);
+        });
+
+        it('returns an error instead of hanging when the api never answers', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            const neverSettles = new Promise<never>(() => { });
+            rceManager.fakeManagementClient.listSnapshots.returns(neverSettles);
+            rceManager.fakeManagementClient.getDeviceRuns.returns(neverSettles);
+            createProvider();
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+            const message = { command: ViewProviderCommand.getRceDeviceDetails, context: { deviceId: 5 } };
+            const handled = provider['messageCommandCallbacks'][ViewProviderCommand.getRceDeviceDetails](message);
+            await flushMicrotasks();
+            clock.tick(RceManagementViewProvider['apiTimeoutMs']);
+            await handled;
+
+            expect(findResponseMessage(ViewProviderCommand.getRceDeviceDetails).response.error).to.contain('Could not reach the Cloud Emulator API');
         });
     });
 
@@ -839,6 +1065,31 @@ describe('RceManagementViewProvider', () => {
             expect(rceManager.fakeManagementClient.startDevice.called).to.be.false;
         });
 
+        it('throws the friendly free-trial message so the video tab and Device View can show it', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            await rceManager.addAccount('work', 'token-work');
+            rceManager.fakeManagementClient.listDevices.resolves([
+                { id: 5, name: 'my-device', deviceType: 'tv', firmwareVersionId: 'rce-fw:1', status: 'shutdown' }
+            ]);
+            rceManager.fakeManagementClient.listSnapshots.resolves([
+                { id: 10, createdAt: '2026-01-01', firmwareVersionId: 'rce-fw:1', live: true }
+            ]);
+            rceManager.fakeManagementClient.startDevice.rejects(new RceManagementApiError('RCE management POST /devices/5/start failed (status 400): too long', {
+                method: 'POST', path: '/devices/5/start', statusCode: 400, apiCode: 'trial_max_runtime_exceeded'
+            }));
+            const registeredCommands = stubRegisterCommand();
+
+            createProvider();
+
+            let caughtError: Error;
+            try {
+                await registeredCommands.get(VscodeCommand.rceStartDeviceById)(5);
+            } catch (error) {
+                caughtError = error as Error;
+            }
+            expect(caughtError?.message).to.equal('The requested runtime (1h) is longer than your remaining free-trial time. Start the device from the Cloud Emulator panel with a shorter runtime.');
+        });
+
         it('starts the finder transition watch on success', async () => {
             const clock = sinon.useFakeTimers();
             try {
@@ -1006,6 +1257,22 @@ describe('RceManagementViewProvider', () => {
             rceFinder.emit('error', new Error('boom'));
 
             expect(findEventMessages(ViewProviderEvent.onRceRefreshingChanged).map((message) => message.context.refreshing)).to.eql([true, false]);
+        });
+
+        it('does not show background retries as refreshing until a scan succeeds again', async () => {
+            rceManager = new TestRceManager(vscode.context as any);
+            createProvider();
+            const refreshingStates = () => findEventMessages(ViewProviderEvent.onRceRefreshingChanged).map((message) => message.context.refreshing);
+
+            rceFinder.emit('scanStarted');
+            rceFinder.emit('error', new Error('no response after 20 seconds'));
+            rceFinder.emit('scanStarted');
+            expect(refreshingStates()).to.eql([true, false]);
+
+            rceFinder.emit('devices', []);
+            await flushMicrotasks();
+            rceFinder.emit('scanStarted');
+            expect(refreshingStates()).to.eql([true, false, false, true]);
         });
     });
 

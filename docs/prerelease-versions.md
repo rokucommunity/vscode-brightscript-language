@@ -1,16 +1,22 @@
-
 # Pre-release Versions
 
-You can occasionally find pre-release versions of this extension under the [GitHub Releases](https://github.com/RokuCommunity/vscode-brightscript-language/releases) page of this project. Unfortunately, Visual Studio Code does not currently support publishing pre-release versions of an extension, so manually installing the `.vsix` is the next-best option at this point. Here's how it works.
+Pre-release builds let you try a fix or feature before it ships to the Marketplace. You'll find them in two places:
 
-1. Download `.vsix` file for version of the extension you want from [the releases page](https://github.com/RokuCommunity/vscode-brightscript-language/releases);
-2. Open Visual Studio Code and click the "extensions" tab.
-3. Choose "Install from VSIX..."
+- **Pull requests.** When a pull request changes the extension, a bot builds it and comments with a download link.
+- **[GitHub releases](https://github.com/RokuCommunity/vscode-brightscript-language/releases)**, for builds the maintainers want wider testing on.
 
-    ![image](https://user-images.githubusercontent.com/2544493/52904494-3f4bdf00-31fb-11e9-9a83-ceca294a4d12.png)
+## Installing a pre-release build
+1. Download the build. Pull request builds download as a `.zip` from GitHub Actions; extract the `.vsix` file from it.
+2. In the Extensions view, open the **...** menu and choose **Install from VSIX...**
 
-4. Select the file you downloaded from step 1.
+    ![The Install from VSIX menu item](images/install-from-vsix-menu.png)
 
-## Reinstalling store version of the extension
+3. Select the `.vsix` file, then reload VS Code when it asks.
 
-This process will REPLACE any existing version of the extension you have installed from the store. So, if you want to go back to using the store version, you need to uninstall the extension completely, and then install the extension through the VSCode store.
+A `.vsix` build replaces the version you installed from the Marketplace.
+
+## Side-by-side builds
+Pull request comments also link a **side-by-side build**. It installs as a separate extension, so your Marketplace version stays installed. Disable the Marketplace version while you test the side-by-side build, because the two conflict when both are enabled.
+
+## Going back to the Marketplace version
+Uninstall the pre-release build, reload VS Code, then install **BrightScript Language** from the Extensions view again (or re-enable it, if you used a side-by-side build). Your settings and `launch.json` files aren't affected.
