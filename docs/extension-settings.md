@@ -526,6 +526,13 @@ Show Roku Cloud Emulator devices in the Devices view.
 **Type:** `boolean` · **Default:** `true`
 <!-- generated:end -->
 
+### `brightscript.devicesView.filters.hidden`
+<!-- generated:start -->
+Show devices you have hidden in the Devices view. Hide a device with the eye button on its row, or by right-clicking it and choosing "Hide Device".
+
+**Type:** `boolean` · **Default:** `false`
+<!-- generated:end -->
+
 ## Device Quick Pick
 
 ### `brightscript.deviceQuickPick.filters.devModeEnabled`
@@ -603,6 +610,13 @@ Show local (LAN) devices in the device quick pick.
 Show Roku Cloud Emulator devices in the device quick pick.
 
 **Type:** `boolean` · **Default:** `true`
+<!-- generated:end -->
+
+### `brightscript.deviceQuickPick.filters.hidden`
+<!-- generated:start -->
+Show devices you have hidden in the device quick pick. Hide a device in the Devices view with the eye button on its row, or by right-clicking it and choosing "Hide Device".
+
+**Type:** `boolean` · **Default:** `false`
 <!-- generated:end -->
 
 ## Debugging

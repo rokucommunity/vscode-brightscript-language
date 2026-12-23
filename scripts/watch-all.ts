@@ -118,8 +118,9 @@ function processData(project: Project, source: 'stdout' | 'stderr', data: string
             ...getDiagnostics(line)
         );
 
-        if (source === 'stderr') {
-            process[source].write(chalk.red('---' + chalk.green(project.name) + '---\n' + line));
+        //echo stderr with a dim project prefix. Don't recolor the line, so the child's own colors are preserved
+        if (source === 'stderr' && line.trim().length > 0) {
+            logger.writeLine(`${chalk.green(project.name)} ${chalk.grey('|')} ${line}`);
         }
     }
     printStatus();
