@@ -21,6 +21,7 @@ export enum ViewProviderCommand {
     reportRceStreamFailure = 'reportRceStreamFailure',
     runRceAccountCommand = 'runRceAccountCommand',
     runRokuAutomationConfig = 'runRokuAutomationConfig',
+    runScreenshotSourceAction = 'runScreenshotSourceAction',
     sendMessageToWebviews = 'sendMessageToWebviews',
     sendReplRequest = 'sendReplRequest',
     sendSolidDevtoolsRequest = 'sendSolidDevtoolsRequest',

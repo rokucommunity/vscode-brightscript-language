@@ -10,9 +10,34 @@ import { ViewProviderId } from './ViewProviderId';
 import { ViewProviderCommand } from './ViewProviderCommand';
 import { ViewProviderEvent } from './ViewProviderEvent';
 import { RceStreamSession } from './RceStreamSession';
+import { VideoCaptureManager, VideoCaptureError } from '../videoCapture/VideoCaptureManager';
+import type { CaptureStatus } from '../videoCapture/VideoCaptureManager';
+import { deviceViewSettings, deviceViewSettingsSection } from '../videoCapture/deviceViewSettings';
+import { screenshotSourcePicker } from '../videoCapture/screenshotSourcePicker';
+
+/**
+ * Copy a Node Buffer's bytes into a standalone ArrayBuffer. `buffer.buffer` alone is wrong: small
+ * Buffers are slices of a shared pool, so it would ship unrelated bytes (or a whole 8KB pool) to the
+ * webview, and a slice's data doesn't necessarily start at offset 0.
+ */
+export function toArrayBuffer(buffer: Buffer | Uint8Array): ArrayBuffer {
+    return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+}
 
 export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
     public readonly id = ViewProviderId.rokuDeviceView;
+
+    /**
+     * Streams frames from an HDMI capture device (or a custom input) through ffmpeg when the screenshot
+     * source setting is 'captureDevice' or 'ffmpeg'. Idle (no process, device released) whenever nothing is asking for frames.
+     */
+    protected videoCapture = new VideoCaptureManager(() => deviceViewSettings.getCaptureConfig());
+
+    /**
+     * The newest capture frame already handed to the webview, so the next request waits for a
+     * genuinely new frame instead of re-sending the same image in a tight loop
+     */
+    private lastDeliveredFrameSeq = 0;
 
     private temporarilyDisableScreenshotCapture = false;
     private resumeScreenshotCapture?: () => void;
@@ -167,7 +192,34 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
             return true;
         });
 
+        this.registerCommand(VscodeCommand.rokuDeviceViewSelectScreenshotSource, () => this.selectVideoSource());
+        this.registerCommand(VscodeCommand.rokuDeviceViewConfigureCapture, () => screenshotSourcePicker.configureCapture());
+        this.registerCommand(VscodeCommand.rokuDeviceViewSelectFfmpeg, () => screenshotSourcePicker.pickFfmpeg());
+
+        this.addMessageCommandCallback(ViewProviderCommand.runScreenshotSourceAction, async (message) => {
+            await this.runScreenshotSourceAction(message.context?.action);
+            this.postOrQueueMessage(this.createResponseMessage(message, { success: true }));
+            return true;
+        });
+
+        this.videoCapture.onStatusChanged(() => this.postScreenshotSourceStatus());
+
+        this.extensionContext.subscriptions.push(
+            vscode.workspace.onDidChangeConfiguration((e) => {
+                if (e.affectsConfiguration(deviceViewSettingsSection)) {
+                    //any capture setting can change the ffmpeg command line, so start fresh on the
+                    //next frame request (which also clears a stale error the user may just have fixed)
+                    this.videoCapture.stop();
+                    this.postScreenshotSourceStatus();
+                }
+            })
+        );
+
         this.addMessageCommandCallback(ViewProviderCommand.getScreenshot, async (message) => {
+            if (deviceViewSettings.getScreenshotSource() !== 'roku') {
+                await this.sendCaptureFrame(message);
+                return true;
+            }
             try {
                 if (this.temporarilyDisableScreenshotCapture) {
                     // Sometimes we need to temporarily stop screenshot capture as it can prevent successful package deployment to the device
@@ -179,7 +231,8 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
                 const result = await this.dependencies.rtaManager.device.getScreenshot();
                 this.postOrQueueMessage(this.createResponseMessage(message, {
                     success: true,
-                    arrayBuffer: result.buffer.buffer
+                    arrayBuffer: toArrayBuffer(result.buffer),
+                    mimeType: result.format === 'png' ? 'image/png' : 'image/jpeg'
                 }));
             } catch (e) {
                 this.postOrQueueMessage(this.createResponseMessage(message, {
@@ -188,6 +241,106 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
             }
             return true;
         });
+    }
+
+    /**
+     * Answer a getScreenshot request from the capture device. Waits (briefly) for a frame newer than
+     * the last one delivered, so the webview's request loop runs at the capture frame rate and always
+     * shows the freshest frame rather than a queue of stale ones.
+     */
+    private async sendCaptureFrame(message) {
+        try {
+            const frame = await this.videoCapture.getFrame(this.lastDeliveredFrameSeq);
+            this.lastDeliveredFrameSeq = frame.seq;
+            this.postOrQueueMessage(this.createResponseMessage(message, {
+                success: true,
+                arrayBuffer: toArrayBuffer(frame.data),
+                mimeType: 'image/jpeg',
+                capturedAt: frame.capturedAt
+            }));
+        } catch (e) {
+            this.postOrQueueMessage(this.createResponseMessage(message, {
+                success: false,
+                errorKind: e instanceof VideoCaptureError ? e.kind : 'unknown',
+                message: (e as Error)?.message
+            }));
+        }
+    }
+
+    /**
+     * Let the user choose what this view shows, across every kind of source
+     */
+    private async selectVideoSource() {
+        const cloudDevices = (this.dependencies.deviceManager?.getAllDevices?.() ?? [])
+            .filter((device) => device.rce)
+            .map((device) => ({
+                id: device.rce.id,
+                name: this.dependencies.deviceManager.getDeviceDisplayName(device),
+                status: device.rce.status
+            }));
+        const result = await screenshotSourcePicker.pick({
+            cloudDevices: cloudDevices,
+            activeCloudDeviceId: this.rceStreamSession.isActive ? this.rceStreamSession.deviceId : undefined,
+            hasCloudAccount: await this.dependencies.rceManager?.hasToken() ?? false
+        });
+        if (result?.source === 'cloud') {
+            //remembered like a sideloaded one, so reopening the view resumes it
+            this.lastSideloadedRceDevice = { id: result.device.id, name: result.device.name };
+            await this.watchRceDevice(result.device.id, result.device.name);
+        } else if (result) {
+            //a cloud stream covers the whole view, so the new source would otherwise stay hidden behind it
+            this.leaveRceStream();
+        }
+    }
+
+    /**
+     * Stop any cloud emulator stream (or its stopped/error screen) and return the webview to the
+     * screenshot source
+     */
+    private leaveRceStream() {
+        this.lastSideloadedRceDevice = undefined;
+        this.rceStreamSession.stop();
+        this.postOrQueueMessage(this.createEventMessage(ViewProviderEvent.onRceStreamStopped, {}));
+    }
+
+    /**
+     * Buttons in the webview's capture status banner
+     */
+    private async runScreenshotSourceAction(action: string) {
+        if (action === 'selectSource') {
+            await this.selectVideoSource();
+        } else if (action === 'retry') {
+            await this.videoCapture.restart();
+        } else if (action === 'installFfmpeg') {
+            const info = await screenshotSourcePicker.promptForMissingFfmpeg();
+            if (info) {
+                await this.videoCapture.restart();
+            }
+        } else if (action === 'locateFfmpeg') {
+            if (await screenshotSourcePicker.locateFfmpeg()) {
+                await this.videoCapture.restart();
+            }
+        } else if (action === 'useRoku') {
+            await deviceViewSettings.update('screenshotSource', 'roku');
+        } else if (action === 'configureCapture') {
+            await screenshotSourcePicker.configureCapture();
+        }
+    }
+
+    private postScreenshotSourceStatus() {
+        //no queueing: a webview that isn't ready yet gets the current status from onViewReady, and
+        //queued intermediate states would just replay as flicker
+        if (!this.isViewReady()) {
+            return;
+        }
+        const source = deviceViewSettings.getScreenshotSource();
+        const status: CaptureStatus = source === 'roku' ? { state: 'stopped' } : this.videoCapture.status;
+        const config = deviceViewSettings.getCaptureConfig();
+        this.postMessage(this.createEventMessage(ViewProviderEvent.onScreenshotSourceChanged, {
+            source: source,
+            deviceName: config.deviceName,
+            status: status
+        }));
     }
 
     public onDidStartDebugSession(e: vscode.DebugSession) {
@@ -335,10 +488,12 @@ export class RokuDeviceViewViewProvider extends BaseRdbViewProvider {
         super.dispose();
         this.dependencies.rceFinder?.off('devices', this.handleFinderDevices);
         this.rceStreamSession.stop();
+        this.videoCapture.dispose();
     }
 
     protected onViewReady() {
         super.onViewReady();
+        this.postScreenshotSourceStatus();
 
         //reconcile the stream session with the webview that just reported in (a reloaded webview has
         //no peer connection left for an already-delivered offer; a queued offer is about to flush)
